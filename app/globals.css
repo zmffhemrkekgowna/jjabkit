@@ -21,3 +21,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 짧은 로딩(보통 페이지 이동 0.3초 안팎)에서 깜빡이지 않게 0.4초 뒤에 나타나요 */
 .jjk-delay { opacity: 0; animation: jjk-appear 0.2s ease-out 0.4s forwards; }
 @media (prefers-reduced-motion: reduce) { .jjk-spinner { animation-duration: 1.6s; } }
+
+/* 달력 넘김(components/casting/CastingScheduler.tsx): 넘긴 방향에서 살짝 밀려 들어와요 */
+@keyframes jjk-slide-from-right { from { opacity: 0.4; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes jjk-slide-from-left { from { opacity: 0.4; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.jjk-slide-next { animation: jjk-slide-from-right 0.18s ease-out; }
+.jjk-slide-prev { animation: jjk-slide-from-left 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .jjk-slide-next, .jjk-slide-prev { animation: none; } }

@@ -19,7 +19,7 @@ interface Props {
 
 interface Bar { ev: EventItem; col: number; span: number; lane: number; contLeft: boolean; contRight: boolean }
 
-/** 한 주(7칸) 안에서 이벤트 막대의 위치와 줄(lane)을 정해요. 달 밖의 날짜에는 막대를 그리지 않아요. */
+/** 한 주(7칸) 안에서 이벤트 막대의 위치와 줄(lane)을 정해요. inMonth가 false인 칸에는 막대를 그리지 않아요(사용자 달력은 모두 true로 넘겨 앞·뒤 달 날짜에도 그려요). */
 export function weekBars(events: EventItem[], keys: string[], inMonth: boolean[]): { bars: Bar[]; lanes: number } {
   const raw: Omit<Bar, "lane">[] = [];
   for (const ev of events) {
@@ -60,25 +60,26 @@ export default function MonthView({ idx, cursor, sel, only, today, events = [], 
           {weeks.map((week) => {
             const keys = week.map(toKey);
             const inMonth = week.map((d) => d.getMonth() === cursor.getMonth());
-            const { bars, lanes } = weekBars(events, keys, inMonth);
+            // 같은 주에 걸친 앞·뒤 달 날짜에도 회차와 이벤트를 보여줘요(날짜 숫자만 흐리게).
+            const { bars, lanes } = weekBars(events, keys, keys.map(() => true));
             return (
               <div key={keys[0]} role="row" className="relative">
                 <div className="grid grid-cols-7 gap-px bg-line">
                   {week.map((day, i) => {
                     const k = keys[i];
-                    const list = inMonth[i] ? visibleOn(idx, k, sel, only) : [];
+                    const list = visibleOn(idx, k, sel, only);
                     const hit = sel.size > 0 ? list.filter((s) => matches(idx, s, sel)).length : 0;
                     const isToday = k === today;
                     const dateCls = !inMonth[i] ? "opacity-30" : day.getDay() === 0 ? "text-brand" : "";
                     return (
-                      <div key={k} role="gridcell" data-date={k} aria-selected={inMonth[i] ? k === selected : undefined} className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 px-0.5 pb-0.5 sm:min-h-[5rem] sm:gap-1 sm:px-1 sm:pb-1 ${!inMonth[i] ? "bg-bg" : hit > 0 ? "bg-hit" : "bg-card"} ${k === selected && inMonth[i] ? "outline outline-2 -outline-offset-2 outline-[var(--brand)]" : ""}`}>
-                        {inMonth[i] && onSelectDate ? (
+                      <div key={k} role="gridcell" data-date={k} aria-selected={k === selected} className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 px-0.5 pb-0.5 sm:min-h-[5rem] sm:gap-1 sm:px-1 sm:pb-1 ${hit > 0 ? "bg-hit" : !inMonth[i] ? "bg-bg" : "bg-card"} ${k === selected ? "outline outline-2 -outline-offset-2 outline-[var(--brand)]" : ""}`}>
+                        {onSelectDate ? (
                           <button onClick={() => onSelectDate(k)} aria-label={`${fmtDate(day)} 회차 보기`} className="flex h-7 shrink-0 items-center justify-center">
                             <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] tabular-nums sm:text-xs ${isToday ? "bg-brand font-bold text-onbrand" : dateCls}`}>{day.getDate()}</span>
                           </button>
                         ) : (
                           <span className="flex h-7 shrink-0 items-center justify-center">
-                            <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] tabular-nums sm:text-xs ${isToday && inMonth[i] ? "bg-brand font-bold text-onbrand" : dateCls}`}>{day.getDate()}</span>
+                            <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] tabular-nums sm:text-xs ${isToday ? "bg-brand font-bold text-onbrand" : dateCls}`}>{day.getDate()}</span>
                           </span>
                         )}
                         {lanes > 0 && <span aria-hidden style={{ height: `calc(${lanes} * var(--lane))` }} className="block shrink-0" />}
