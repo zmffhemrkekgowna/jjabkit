@@ -14,6 +14,7 @@ import ShareBar from "../ShareBar";
 import { castingSpec } from "@/lib/calendarImage";
 import type { EventItem } from "@/types/event";
 import { displayEvents } from "@/lib/eventScope";
+import { useSwipe } from "@/lib/useSwipe";
 
 interface Props {
   showTitle: string;
@@ -40,11 +41,19 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { setSelDate((d) => (d && fromKey(d).getFullYear() === cursor.getFullYear() && fromKey(d).getMonth() === cursor.getMonth() ? d : "")); }, [cursor]);
+  // 달을 바꾸면 고른 날짜는 새 달력에 보이는 칸(같은 주에 걸친 앞·뒤 달 날짜 포함)일 때만 남겨요.
+  useEffect(() => {
+    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1), last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+    const from = weekStart(first), to = addDays(weekStart(last), 6);
+    setSelDate((d) => (d && fromKey(d) >= from && fromKey(d) <= to ? d : ""));
+  }, [cursor]);
   const hits = idx.sessions.filter((s) => matches(idx, s, sel)).length;
   const clamp = (d: Date) => (d < idx.start ? idx.start : d > idx.end ? idx.end : d);
-  const step = (dir: -1 | 1) =>
+  const [slide, setSlide] = useState<"" | "prev" | "next">(""); // 넘긴 방향(달력이 그쪽에서 살짝 밀려 들어와요)
+  const step = (dir: -1 | 1) => {
+    setSlide(dir < 0 ? "prev" : "next");
     setCursor((c) => clamp(view === "month" ? new Date(c.getFullYear(), c.getMonth() + dir, 1) : addDays(c, 7 * dir)));
+  };
   const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
   const canPrev = view === "month" ? !sameMonth(cursor, idx.start) : weekStart(cursor) > weekStart(idx.start);
   const canNext = view === "month" ? !sameMonth(cursor, idx.end) : weekStart(cursor) < weekStart(idx.end);
@@ -68,6 +77,9 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
     if (!s) { setNote(idx.sessions.length === 0 ? "등록된 회차가 아직 없어요." : "선택한 배우가 나오는 회차가 없어요."); return; }
     setNote(`${which === "first" ? "첫" : "마지막"} 회차: ${fmtDate(fromKey(s.date))} ${s.time}`); goDate(s.date);
   };
+  // 달력을 손가락으로 왼쪽으로 밀면 다음 달(주), 오른쪽으로 밀면 이전 달(주). 공연 기간 밖으로는 넘어가지 않아요(버튼과 같아요).
+  const swipe = useSwipe(() => { if (canPrev) step(-1); }, () => { if (canNext) step(1); });
+  const slideCls = slide === "next" ? "jjk-slide-next" : slide === "prev" ? "jjk-slide-prev" : "";
   const seg = (on: boolean) => `min-h-[36px] rounded-md px-2.5 py-1 min-[360px]:px-3 text-sm ${on ? "bg-ink text-bg" : "text-mute"}`;
 
   return (
@@ -108,14 +120,20 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
 
       {view === "month" ? (
         <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0">
+          <div {...swipe} key={`m-${title}`} className={slideCls} data-testid="calendar-swipe">
           <MonthView color={color} idx={idx} cursor={cursor} sel={sel} only={only} today={today} events={barEvents} onOpen={(d, sid) => { setSelDate(d); onOpen(d, sid); }} onOpenEvent={onOpenEvent} selected={selDate} onSelectDate={setSelDate} />
+          </div>
           <div className="lg:sticky lg:top-24">
             {selDate
               ? <DayPanel idx={idx} date={selDate} sel={sel} only={only} events={events} onOpen={onOpen} onOpenEvent={onOpenEvent} />
               : <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-mute">달력에서 날짜를 누르면 그날의 회차와 출연진이 여기에 크게 보여요.</p>}
           </div>
         </div>
-      ) : <WeekView idx={idx} cursor={cursor} sel={sel} only={only} onOpen={onOpen} />}
+      ) : (
+        <div {...swipe} key={`w-${title}`} className={slideCls} data-testid="calendar-swipe">
+          <WeekView idx={idx} cursor={cursor} sel={sel} only={only} onOpen={onOpen} />
+        </div>
+      )}
 
     </>
   );
