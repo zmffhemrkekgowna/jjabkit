@@ -1,10 +1,12 @@
 import ShowList from "@/components/ShowList";
 import { fetchShows } from "@/lib/db/shows";
 import { readPublic } from "@/lib/supabase/public";
+import { showsForList } from "@/lib/listData";
 
 // 캐시해 두고 재사용해요. 관리자가 저장하면 바로 새로 만들어요(/api/revalidate). lib/cachePolicy.ts 참고
 export const revalidate = 86400;
 
 export default async function HomePage() {
-  return <ShowList shows={await readPublic(fetchShows, [])} />;
+  // 홈에서 쓰지 않는 회차별 캐스트는 빼고 보내요(페이지 크기·휴대폰 첫 화면 속도). lib/listData.ts 참고
+  return <ShowList shows={showsForList(await readPublic(fetchShows, []))} />;
 }
