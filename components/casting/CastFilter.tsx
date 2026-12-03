@@ -30,20 +30,20 @@ export default function CastFilter({ idx, sel, toggle, selectMany, reset, only, 
     .filter((x) => x.actors.length > 0);
 
   return (
-    <section aria-label="배우 필터" className="rounded-2xl border border-line bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4 lg:px-6 lg:pb-5 lg:pt-3">
+    <section aria-label="배우 필터" className="rounded-2xl border border-line bg-card px-3 pb-1 pt-1.5 sm:p-4 lg:p-6">
       {idx.roles.length === 0 && <p className="text-sm text-mute">{idx.concert ? "등록된 출연진이 없어요. 관리자에서 출연진을 추가하면 여기서 고를 수 있어요." : "등록된 배역이 없어요. 관리자에서 배역과 배우를 추가하면 여기서 고를 수 있어요."}</p>}
 
       {idx.roles.length > 0 && (
         <div className="flex items-center gap-2">
           <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="cast-filter-body"
-            className="flex min-h-[44px] flex-1 items-center gap-2 text-left text-sm font-bold lg:min-h-[48px] lg:gap-2.5 lg:text-lg">
+            className="flex min-h-[36px] flex-1 items-center gap-2 text-left text-sm font-bold sm:min-h-[44px] lg:min-h-[48px] lg:gap-2.5 lg:text-lg">
             <ChevronDown size={16} aria-hidden className={`shrink-0 transition-transform lg:h-5 lg:w-5 ${open ? "" : "-rotate-90"}`} />
             배우 필터
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium lg:px-3 lg:py-1 lg:text-sm ${sel.size > 0 ? "bg-brand text-onbrand" : "bg-bg text-mute"}`}>
               {sel.size > 0 ? `선택된 배우 ${sel.size}명` : "전체 배우"}
             </span>
           </button>
-          <button onClick={resetAll} disabled={!dirty} className="jjk-btn jjk-btn-plain gap-1 px-3 lg:min-h-[48px] lg:px-4 lg:text-base">
+          <button onClick={resetAll} disabled={!dirty} className="jjk-btn jjk-btn-plain min-h-[32px] gap-1 px-3 text-[13px] sm:min-h-[44px] sm:text-sm lg:min-h-[48px] lg:px-4 lg:text-base">
             <RotateCcw size={14} aria-hidden className="lg:h-4 lg:w-4" />초기화
           </button>
         </div>
@@ -62,28 +62,28 @@ export default function CastFilter({ idx, sel, toggle, selectMany, reset, only, 
       )}
 
       {idx.roles.length > 0 && open && (
-        <div id="cast-filter-body" className="mt-1 lg:mt-3">
-          <div className="grid gap-3 lg:gap-4">
+        <div id="cast-filter-body" className="mt-0.5 lg:mt-3">
+          <div className="grid gap-1.5 sm:gap-2.5 lg:gap-5">
             {roles.map(({ r, actors }) => {
               const folded = closedRoles.has(r.id);
               const nSel = r.actors.filter((a) => sel.has(a.id)).length;
               return (
-                <div key={r.id} className="grid grid-cols-1 items-start gap-x-3 gap-y-1 rounded-xl sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-y-0 lg:grid-cols-[clamp(7rem,14%,10rem)_minmax(0,1fr)] lg:gap-x-4">
+                <div key={r.id} className="grid grid-cols-1 items-start gap-x-3 gap-y-0.5 rounded-xl sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-y-0 lg:grid-cols-[clamp(7rem,14%,10rem)_minmax(0,1fr)] lg:gap-x-4">
                   <button onClick={() => toggleRole(r.id)} aria-expanded={!folded} aria-label={`${r.name} 배우 ${folded ? "펼치기" : "접기"}`}
-                    className="flex min-h-[28px] w-full items-center gap-1 text-left text-sm font-bold text-ink sm:min-h-[40px] lg:min-h-[48px] lg:gap-1.5 lg:text-[17px]">
+                    className="flex min-h-[20px] w-full items-center gap-1 text-left text-[13px] font-bold leading-tight text-ink sm:min-h-[36px] sm:text-sm lg:min-h-[48px] lg:gap-1.5 lg:text-[17px]">
                     <ChevronDown size={13} aria-hidden className={`shrink-0 text-mute transition-transform lg:h-4 lg:w-4 ${folded ? "-rotate-90" : ""}`} />
                     <span className="min-w-0 break-keep leading-tight">{r.name}</span>
                     {folded && <span className="shrink-0 text-[11px] font-normal text-mute lg:text-sm">{nSel > 0 ? `${nSel}/` : ""}{r.actors.length}</span>}
                   </button>
                   {!folded && (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-x-1 gap-y-1.5 min-[480px]:gap-x-1.5 min-[480px]:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] sm:gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9rem,10rem))] lg:gap-3 lg:grid-cols-[repeat(auto-fill,minmax(10rem,12.5rem))]">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-x-1 gap-y-1 min-[480px]:gap-x-1.5 min-[480px]:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] sm:gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9rem,10rem))] lg:gap-3 lg:grid-cols-[repeat(auto-fill,minmax(10rem,12.5rem))]">
                       {actors.map((a) => {
                         const on = sel.has(a.id);
                         const name = actorOf(idx, a.id).n;
                         return (
-                          <span key={a.id} className={`relative grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_24px] items-stretch rounded-full border pr-1 transition-colors sm:grid-cols-[minmax(0,1fr)_2rem] sm:pr-1.5 lg:min-h-[48px] lg:grid-cols-[minmax(0,1fr)_2.5rem] lg:pr-2 ${on ? "border-brand bg-brand font-bold text-onbrand" : "border-line bg-card hover:border-brand"}`}>
+                          <span key={a.id} className={`relative grid min-h-7 min-w-0 grid-cols-[minmax(0,1fr)_22px] items-stretch rounded-full border pr-1 transition-colors sm:min-h-9 sm:grid-cols-[minmax(0,1fr)_2rem] sm:pr-1.5 lg:min-h-[48px] lg:grid-cols-[minmax(0,1fr)_2.5rem] lg:pr-2 ${on ? "border-brand bg-brand font-bold text-onbrand" : "border-line bg-card hover:border-brand"}`}>
                             {/* 이름 영역(왼쪽)과 하트 영역(오른쪽)을 나누고, 이름은 하트를 뺀 나머지 영역의 가운데에 둬요. */}
-                            <button aria-pressed={on} onClick={() => toggle(a.id)} className="col-start-1 row-start-1 flex min-h-10 min-w-0 items-center justify-center break-keep rounded-full py-1 pl-2 pr-0.5 text-center text-[13px] leading-tight sm:pl-3 sm:pr-1 sm:text-sm lg:min-h-[48px] lg:pl-4 lg:text-base">
+                            <button aria-pressed={on} onClick={() => toggle(a.id)} className="col-start-1 row-start-1 flex min-h-7 min-w-0 items-center justify-center break-keep rounded-full py-0.5 pl-1.5 pr-0.5 sm:min-h-9 sm:py-1 text-center text-[13px] leading-tight sm:pl-3 sm:pr-1 sm:text-sm lg:min-h-[48px] lg:pl-4 lg:text-base">
                               {on && <Check size={12} strokeWidth={3} aria-hidden className="absolute left-3 hidden sm:block lg:left-4 lg:h-4 lg:w-4" />}<span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
                             </button>
                             <HeartButton on={fav.actors.has(name)} onClick={() => fav.toggleActor(name)} label={name} size={13} inverted={on} className="col-start-2 row-start-1 h-full w-full !p-0 lg:[&_svg]:!h-[18px] lg:[&_svg]:!w-[18px]" />
@@ -101,21 +101,21 @@ export default function CastFilter({ idx, sel, toggle, selectMany, reset, only, 
               </p>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-3 lg:mt-3">
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm lg:min-h-[48px] lg:gap-2.5 lg:text-base">
-              <input type="checkbox" checked={onlySel} onChange={(e) => setOnlySel(e.target.checked)} className="h-5 w-5 rounded accent-[var(--brand)] lg:h-6 lg:w-6" />선택한 배우만 보기
+          <div className="mt-1 flex flex-wrap items-center gap-3 sm:mt-1.5 lg:mt-3">
+            <label className="flex min-h-[32px] cursor-pointer items-center gap-2 text-[13px] sm:min-h-[44px] sm:text-sm lg:min-h-[48px] lg:gap-2.5 lg:text-base">
+              <input type="checkbox" checked={onlySel} onChange={(e) => setOnlySel(e.target.checked)} className="h-4 w-4 rounded accent-[var(--brand)] sm:h-5 sm:w-5 lg:h-6 lg:w-6" />선택한 배우만 보기
             </label>
           </div>
         </div>
       )}
 
-      <div className="mt-1 flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-t border-line pt-2 lg:mt-3 lg:pt-3">
-        <p aria-live="polite" className="text-sm lg:text-base">
+      <div className="mt-1 flex min-h-[36px] flex-wrap items-center justify-between gap-2 border-t border-line py-0.5 sm:mt-2 sm:min-h-[44px] sm:pt-2 lg:mt-4 lg:pt-4">
+        <p aria-live="polite" className="text-[13px] sm:text-sm lg:text-base">
           {sel.size > 0 ? <>조건에 맞는 회차 <b className="text-brand">{hits}</b> / {idx.sessions.length}회</> : <>전체 {idx.sessions.length}회차</>}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {favIds.length > 0 && (
-            <button onClick={() => selectMany(favIds)} className="jjk-btn jjk-btn-plain gap-1 px-3 lg:min-h-[48px] lg:px-4 lg:text-base">
+            <button onClick={() => selectMany(favIds)} className="jjk-btn jjk-btn-plain min-h-[32px] gap-1 px-3 text-[13px] sm:min-h-[44px] sm:text-sm lg:min-h-[48px] lg:px-4 lg:text-base">
               <Heart size={14} fill="currentColor" aria-hidden />관심 배우만
             </button>
           )}

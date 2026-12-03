@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, nextSession, weekStart, type ShowIndex } from "@/lib/casting";
+import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, weekStart, type ShowIndex } from "@/lib/casting";
 import { todayKST } from "@/lib/period";
-import { nowKST } from "@/lib/home";
 import { useTodayKST } from "@/lib/useToday";
 import CastFilter from "./CastFilter";
 import MonthView from "./MonthView";
@@ -67,11 +66,6 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
     setCursor(clamp(t));
     setNote(t < idx.start || t > idx.end ? "오늘은 공연 기간이 아니에요. 가장 가까운 날짜로 이동했어요." : "");
   };
-  const goNext = () => {
-    const s = nextSession(idx, nowKST(), sel);
-    if (!s) { setNote(filtering ? "선택한 배우가 나오는 앞으로의 회차가 없어요." : "앞으로 예정된 회차가 없어요."); return; }
-    setNote(""); goDate(s.date); onOpen(s.date, s.id);
-  };
   const goEdge = (which: "first" | "last") => {
     const s = which === "first" ? firstSession(idx, sel) : lastSession(idx, sel);
     if (!s) { setNote(idx.sessions.length === 0 ? "등록된 회차가 아직 없어요." : "선택한 배우가 나오는 회차가 없어요."); return; }
@@ -98,8 +92,7 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
       </div>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2" role="group" aria-label="빠른 이동">
-        <button onClick={goToday} className="jjk-btn jjk-btn-outline px-5">오늘</button>
-        <button onClick={goNext} disabled={idx.sessions.length === 0} className="jjk-btn jjk-btn-primary px-5">{filtering ? "다음 출연 회차" : "다음 회차"}</button>
+        <button onClick={goToday} className="jjk-btn jjk-btn-outline px-5">오늘</button>{/* '다음 회차' 버튼은 없앴어요(2026-12) */}
         <button onClick={() => goEdge("first")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-full px-2.5 text-sm text-mute underline underline-offset-4 hover:text-brand disabled:text-line">첫 회차</button>
         <button onClick={() => goEdge("last")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-full px-2.5 text-sm text-mute underline underline-offset-4 hover:text-brand disabled:text-line">마지막 회차</button>
       </div>
