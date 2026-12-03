@@ -27,7 +27,7 @@ function Nav() {
           return (
             <li key={id}>
               <Link href={href} aria-current={on ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${on ? "font-bold text-brand" : "text-mute"}`}>
+                className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none ${on ? "font-bold text-brand" : "text-mute hover:text-brand"}`}>
                 <Icon size={20} aria-hidden strokeWidth={on ? 2.4 : 1.8} />
                 <span className="whitespace-nowrap">{label}</span>
               </Link>
