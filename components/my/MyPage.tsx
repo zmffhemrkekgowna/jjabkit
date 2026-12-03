@@ -127,7 +127,7 @@ export default function MyPage({ shows }: { shows: Show[] }) {
         <p className="mt-1 text-xs text-mute">하트로 등록한 관심 공연·관심 배우와 내가 추가한 일정이 이 브라우저에 저장돼요.</p>
       </header>
 
-      <nav role="tablist" className="sticky top-11 z-30 flex overflow-x-auto border-b border-line bg-bg px-2 sm:px-4">
+      <nav role="tablist" className="sticky top-11 z-30 flex overflow-x-auto border-b border-line bg-page px-2 sm:px-4">
         {tabs.map(([id, label, short]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-2 py-3 text-[13px] font-bold min-[400px]:px-2.5 sm:px-4 sm:text-sm ${tab === id ? "border-brand text-brand" : "border-transparent text-mute"}`}>

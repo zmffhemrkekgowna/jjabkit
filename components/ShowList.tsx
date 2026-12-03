@@ -111,7 +111,7 @@ export default function ShowList({ shows }: { shows: Show[] }) {
     <div className="mx-auto max-w-5xl pb-10">
       <UserDataSync shows={shows} />
       {/* 모바일에서는 키보드가 올라와도 가리지 않게 고정하지 않아요 */}
-      <header className="z-30 border-b border-line bg-bg sm:sticky sm:top-11">
+      <header className="z-30 border-b border-line bg-page sm:sticky sm:top-11">
         <div className="flex items-center gap-3 px-4 py-3">
           <button onClick={reset} aria-label="JJabKit 홈" className="flex shrink-0 items-baseline gap-1">
             <span className="font-serif text-xl font-bold text-brand sm:text-2xl">JJabKit</span>

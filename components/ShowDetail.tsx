@@ -73,7 +73,7 @@ export default function ShowDetail({ show, events = [], initialOpen = null }: { 
       </header>
 
       {/* '할인 & 이벤트' 탭은 없앴어요(2026-12). 이벤트는 달력 막대·날짜 패널·이벤트 상세에서 그대로 볼 수 있어요. */}
-      <div className="flex border-b border-line bg-bg px-4">
+      <div className="flex border-b border-line bg-page px-4">
         <h2 className="-mb-px border-b-2 border-brand px-4 py-3 text-sm font-bold text-brand">캐스팅 스케줄</h2>
       </div>
 

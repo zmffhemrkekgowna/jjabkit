@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, nextSession, weekStart, type ShowIndex } from "@/lib/casting";
+import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, weekStart, type ShowIndex } from "@/lib/casting";
 import { todayKST } from "@/lib/period";
-import { nowKST } from "@/lib/home";
 import { useTodayKST } from "@/lib/useToday";
 import CastFilter from "./CastFilter";
 import MonthView from "./MonthView";
@@ -67,11 +66,6 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
     setCursor(clamp(t));
     setNote(t < idx.start || t > idx.end ? "오늘은 공연 기간이 아니에요. 가장 가까운 날짜로 이동했어요." : "");
   };
-  const goNext = () => {
-    const s = nextSession(idx, nowKST(), sel);
-    if (!s) { setNote(filtering ? "선택한 배우가 나오는 앞으로의 회차가 없어요." : "앞으로 예정된 회차가 없어요."); return; }
-    setNote(""); goDate(s.date); onOpen(s.date, s.id);
-  };
   const goEdge = (which: "first" | "last") => {
     const s = which === "first" ? firstSession(idx, sel) : lastSession(idx, sel);
     if (!s) { setNote(idx.sessions.length === 0 ? "등록된 회차가 아직 없어요." : "선택한 배우가 나오는 회차가 없어요."); return; }
@@ -80,28 +74,27 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
   // 달력을 손가락으로 왼쪽으로 밀면 다음 달(주), 오른쪽으로 밀면 이전 달(주). 공연 기간 밖으로는 넘어가지 않아요(버튼과 같아요).
   const swipe = useSwipe(() => { if (canPrev) step(-1); }, () => { if (canNext) step(1); });
   const slideCls = slide === "next" ? "jjk-slide-next" : slide === "prev" ? "jjk-slide-prev" : "";
-  const seg = (on: boolean) => `min-h-[36px] rounded-md px-2.5 py-1 min-[360px]:px-3 text-sm ${on ? "bg-ink text-bg" : "text-mute"}`;
 
   return (
     <>
       <CastFilter idx={idx} sel={sel} toggle={toggle} selectMany={selectMany} reset={reset} only={only} setOnly={setOnly} hits={hits} />
-      <div className="flex flex-wrap items-center justify-between gap-y-1">
+      {/* 월 이동 막대: 화살표·제목·월간/주간 버튼을 모두 44px 높이로 맞춰 한 줄에 정렬해요. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-1">
-          <button onClick={() => step(-1)} disabled={!canPrev} aria-label="이전" className="grid h-11 w-11 place-items-center rounded-lg disabled:opacity-30"><ChevronLeft size={18} aria-hidden /></button>
-          <h2 className="min-w-[7rem] text-center font-bold min-[360px]:min-w-[8rem]">{title}</h2>
-          <button onClick={() => step(1)} disabled={!canNext} aria-label="다음" className="grid h-11 w-11 place-items-center rounded-lg disabled:opacity-30"><ChevronRight size={18} aria-hidden /></button>
+          <button onClick={() => step(-1)} disabled={!canPrev} aria-label="이전" className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-bg hover:text-brand disabled:text-line disabled:hover:bg-transparent"><ChevronLeft size={20} aria-hidden /></button>
+          <h2 className="min-w-[7rem] text-center text-lg font-bold tabular-nums min-[360px]:min-w-[8rem]">{title}</h2>
+          <button onClick={() => step(1)} disabled={!canNext} aria-label="다음" className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-bg hover:text-brand disabled:text-line disabled:hover:bg-transparent"><ChevronRight size={20} aria-hidden /></button>
         </div>
-        <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="보기 방식">
-          <button aria-pressed={view === "month"} onClick={() => setView("month")} className={seg(view === "month")}>월간</button>
-          <button aria-pressed={view === "week"} onClick={() => setView("week")} className={seg(view === "week")}>주간</button>
+        <div className="jjk-seg" role="group" aria-label="보기 방식">
+          <button aria-pressed={view === "month"} onClick={() => setView("month")} className="jjk-seg-item">월간</button>
+          <button aria-pressed={view === "week"} onClick={() => setView("week")} className="jjk-seg-item">주간</button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="빠른 이동">
-        <button onClick={goToday} className="min-h-[44px] rounded-lg border border-brand px-4 text-sm font-bold text-brand">오늘</button>
-        <button onClick={goNext} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-lg border border-brand bg-brand px-4 text-sm font-bold text-onbrand disabled:opacity-40">{filtering ? "다음 출연 회차" : "다음 회차"}</button>
-        <button onClick={() => goEdge("first")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-lg px-2 text-sm text-mute underline disabled:opacity-40">첫 회차</button>
-        <button onClick={() => goEdge("last")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-lg px-2 text-sm text-mute underline disabled:opacity-40">마지막 회차</button>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2" role="group" aria-label="빠른 이동">
+        <button onClick={goToday} className="jjk-btn jjk-btn-outline px-5">오늘</button>{/* '다음 회차' 버튼은 없앴어요(2026-12) */}
+        <button onClick={() => goEdge("first")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-full px-2.5 text-sm text-mute underline underline-offset-4 hover:text-brand disabled:text-line">첫 회차</button>
+        <button onClick={() => goEdge("last")} disabled={idx.sessions.length === 0} className="min-h-[44px] rounded-full px-2.5 text-sm text-mute underline underline-offset-4 hover:text-brand disabled:text-line">마지막 회차</button>
       </div>
       <p role="status" aria-live="polite" className={note ? "text-sm text-mute" : "sr-only"}>{note}</p>
       {idx.sessions.length === 0 && <p className="rounded-xl border border-line bg-card p-3 text-sm text-mute">아직 등록된 회차가 없어요. 회차가 올라오면 여기서 캐스팅을 볼 수 있어요.</p>}

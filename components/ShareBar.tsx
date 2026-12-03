@@ -21,7 +21,7 @@ interface Props {
 export default function ShareBar({ build, fileBase, shareTitle, shareText, withUrl = false, className = "" }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const btn = "inline-flex items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium hover:border-brand disabled:opacity-50";
+  const btn = "jjk-btn jjk-btn-plain"; // 공통 버튼(globals.css): 두 버튼 높이·정렬이 같아요
 
   const make = async () => ({ blob: await renderCalendar(build()), name: `${safeName(fileBase)}.png` });
 
@@ -56,10 +56,10 @@ export default function ShareBar({ build, fileBase, shareTitle, shareText, withU
   return (
     <div className={className}>
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={share} disabled={busy} className={btn}><Share2 size={14} aria-hidden />공유하기</button>
-        <button onClick={save} disabled={busy} className={btn}><Download size={14} aria-hidden />달력 이미지로 저장(PNG)</button>
+        <button onClick={share} disabled={busy} className={btn}><Share2 size={16} aria-hidden />공유하기</button>
+        <button onClick={save} disabled={busy} className={btn}><Download size={16} aria-hidden />달력 이미지로 저장(PNG)</button>
       </div>
-      <p aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">{msg}</p>
+      <p aria-live="polite" className={msg ? "mt-1.5 text-xs text-mute" : "sr-only"}>{msg}</p>
     </div>
   );
 }

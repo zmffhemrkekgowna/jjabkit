@@ -46,7 +46,7 @@ export default function TodayView({ shows, events = [], serverToday }: { shows: 
   return (
     <div className="mx-auto max-w-3xl pb-10 lg:max-w-5xl">
       <UserDataSync shows={shows} />
-      <header className="sticky top-11 z-30 border-b border-line bg-bg">
+      <header className="sticky top-11 z-30 border-b border-line bg-page">
         <HomeTabs active="today" />
         <div className="px-4 py-3">
         <h1 className="font-serif text-xl font-bold">{date === today ? "오늘의 공연" : "공연 일정"}</h1>
