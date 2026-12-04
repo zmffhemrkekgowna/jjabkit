@@ -26,7 +26,7 @@ export default function SlotCard({ time, star, all, state = "normal", color, as 
   const body = (
     <>
       <span className="flex items-center gap-x-0.5 text-[11px] font-bold tabular-nums sm:gap-x-1 sm:text-xs">{time}{star && <Star size={10} aria-hidden />}</span>
-      <span className={`mt-0.5 block break-keep text-[10px] leading-[1.3] [overflow-wrap:anywhere] sm:text-[11px] ${tinted ? "" : "opacity-90"}`}>{names.join(", ")}
+      <span className={`mt-0.5 block break-keep text-[9px] leading-[1.3] [overflow-wrap:anywhere] sm:text-[10px] ${tinted ? "" : "opacity-90"}`}>{names.join(", ")}
         {more && <span className="hidden lg:inline">{all.slice(CAST_SHOWN, CAST_SHOWN_WIDE).map((n) => `, ${n}`).join("")}</span>}
         {more && <span className={all.length > CAST_SHOWN_WIDE ? "" : "lg:hidden"}> …</span>}</span>
     </>
