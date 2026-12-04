@@ -10,7 +10,7 @@ import { POSTER_ACCEPT, isGifFile, posterFileProblem } from "@/lib/posterFile";
 import Poster from "../ui/Poster";
 import { Fld, PALETTES, Sec, TextInput, inp, showToast, type Run } from "./shared";
 import SlotCard from "../casting/SlotCard";
-import { SHOW_COLORS, isHex6, readableText } from "@/lib/color";
+import { SHOW_COLORS, isHex6 } from "@/lib/color";
 import { showColor } from "@/lib/mySchedule";
 
 /** 입력값을 '#rrggbb'로 정리해요. '#'은 없어도 되고 3자리(#f80)도 받아요. 형식이 틀리면 빈 문자열이에요. */
@@ -60,7 +60,7 @@ function ScheduleColor({ show, upd }: { show: Show; upd: (patch: { color: string
         </div>
       </div>
       {bad && <p role="alert" className="mt-1 text-xs font-medium text-brand">색 코드는 #ea580c 같은 6자리 HEX로 입력해 주세요.</p>}
-      <p className="mt-1 text-xs text-mute">{saved ? `저장된 색 ${saved}` : "아직 저장된 색이 없어요. 지금은 포스터 색이 쓰여요(DB 0015 적용 후에는 자동으로 배정돼요)."} · 글자색은 배경에 맞춰 자동으로 정해져요({readableText(preview) === "#ffffff" ? "흰색" : "어두운색"}).</p>
+      <p className="mt-1 text-xs text-mute">{saved ? `저장된 색 ${saved}` : "아직 저장된 색이 없어요. 지금은 포스터 색이 쓰여요(DB 0015 적용 후에는 자동으로 배정돼요)."} · 달력 카드에는 이 색을 부드러운 파스텔로 바꿔서 보여줘요(저장된 색은 그대로, 글자는 같은 계열의 진한 색).</p>
     </div>
   );
 }
