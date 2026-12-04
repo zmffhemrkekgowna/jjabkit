@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, weekStart, type ShowIndex } from "@/lib/casting";
+import { addDays, firstSession, fmtDate, fromKey, lastSession, matches, toKey, weekStart, type ShowIndex } from "@/lib/casting";
 import { todayKST } from "@/lib/period";
 import { useTodayKST } from "@/lib/useToday";
 import CastFilter from "./CastFilter";
 import MonthView from "./MonthView";
 import WeekView from "./WeekView";
+import ListView from "./ListView";
 import DayPanel from "./DayPanel";
 import ShareBar from "../ShareBar";
 import { castingSpec } from "@/lib/calendarImage";
@@ -26,6 +27,8 @@ interface Props {
 
 export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, toggle, selectMany, reset, onOpen, events = [], onOpenEvent, color }: Props) {
   const [view, setView] = useState<"month" | "week">("month");
+  // 달력형/목록형. 바꿔도 배우 필터·보고 있던 달(주)·월간/주간 선택은 그대로예요(같은 상태를 같이 써요).
+  const [layout, setLayout] = useState<"calendar" | "list">("calendar");
   const [cursor, setCursor] = useState<Date>(idx.start);
   const [note, setNote] = useState("");
   const [selDate, setSelDate] = useState(""); // 월간 달력에서 고른 날짜(그날의 회차를 달력 옆·아래에 크게 보여줘요)
@@ -105,13 +108,26 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
         shareTitle={`${showTitle} 캐스팅`} shareText={`${showTitle} ${cursor.getFullYear()}년 ${cursor.getMonth() + 1}월 캐스팅 스케줄`} withUrl
       />
 
-      {filtering && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute" aria-label="달력 표시 설명">
-          <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block h-3 w-3 rounded-sm bg-brand" />선택한 배우가 나오는 회차</span>
-        </p>
-      )}
+      {/* 달력 바로 위: (필터 설명) + 달력형/목록형 전환(작은 세그먼트, 오른쪽) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {filtering && layout === "calendar" ? (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute" aria-label="달력 표시 설명">
+            <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block h-3 w-3 rounded-sm bg-brand" />선택한 배우가 나오는 회차</span>
+          </p>
+        ) : <span />}
+        <div className="jjk-seg jjk-seg-sm" role="group" aria-label="일정 보기 형태">
+          <button aria-pressed={layout === "calendar"} onClick={() => setLayout("calendar")} className="jjk-seg-item">달력형</button>
+          <button aria-pressed={layout === "list"} onClick={() => setLayout("list")} className="jjk-seg-item">목록형</button>
+        </div>
+      </div>
 
-      {view === "month" ? (
+      {layout === "list" ? (
+        <div {...swipe} key={`l-${title}`} className={slideCls} data-testid="list-swipe">
+          <ListView idx={idx} sel={sel} only={only} events={events} onOpen={onOpen} onOpenEvent={onOpenEvent}
+            from={toKey(view === "month" ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : ws)}
+            to={toKey(view === "month" ? new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0) : we)} />
+        </div>
+      ) : view === "month" ? (
         <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0">
           <div {...swipe} key={`m-${title}`} className={slideCls} data-testid="calendar-swipe">
           <MonthView color={color} idx={idx} cursor={cursor} sel={sel} only={only} today={today} events={barEvents} onOpen={(d, sid) => { setSelDate(d); onOpen(d, sid); }} onOpenEvent={onOpenEvent} selected={selDate} onSelectDate={setSelDate} />
