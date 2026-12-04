@@ -221,7 +221,8 @@ function SessionsCalendar({ show, events, cursor, sel, onSel, onMonth }: { show:
           {Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7)).map((week) => {
             const keys = week.map(toKey);
             const inMonth = week.map((d) => d.getMonth() === cursor.getMonth());
-            const { bars, lanes } = weekBars(barEvents, keys, inMonth);
+            // 사용자 달력과 같이, 같은 주에 걸친 앞·뒤 달 날짜에도 회차와 이벤트 막대를 보여줘요(날짜 숫자만 흐리게).
+            const { bars, lanes } = weekBars(barEvents, keys, keys.map(() => true));
             return (
               <div key={keys[0]} role="row" className="relative">
                 <div className="grid grid-cols-7 gap-px bg-line">
@@ -233,10 +234,10 @@ function SessionsCalendar({ show, events, cursor, sel, onSel, onMonth }: { show:
                     return (
                       <button key={k} role="gridcell" onClick={() => onSel(k)} aria-pressed={on}
                         aria-label={`${fmtDate(day)} ${list.length ? `회차 ${list.length}개` : "회차 없음"}`}
-                        className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 p-0.5 text-left sm:min-h-[5rem] sm:gap-1 sm:p-1 ${on ? "relative z-10 bg-hit ring-2 ring-inset ring-[var(--brand)]" : inM ? "bg-card hover:bg-hit" : "bg-bg"}`}>
+                        className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 p-0.5 text-left sm:min-h-[5rem] sm:gap-1 sm:p-1 ${on ? "relative z-10 bg-hit ring-2 ring-inset ring-[var(--brand)]" : inM ? "bg-card hover:bg-hit" : "bg-bg hover:bg-hit"}`}>
                         <span className={`flex h-5 shrink-0 items-center px-0.5 text-[11px] tabular-nums sm:text-xs ${!inM ? "opacity-30" : day.getDay() === 0 ? "text-brand" : ""}`}>{day.getDate()}</span>
                         {lanes > 0 && <span aria-hidden style={{ height: `calc(${lanes} * var(--lane))` }} className="block shrink-0" />}
-                        {inM && list.map((x) => <SlotCard key={x.id} as="span" color={showColor(show)} time={x.time} all={show.roles.map((r) => nameOf(r, x.cast[r.id]))} />)}
+                        {list.map((x) => <SlotCard key={x.id} as="span" color={showColor(show)} time={x.time} all={show.roles.map((r) => nameOf(r, x.cast[r.id]))} />)}
                       </button>
                     );
                   })}
