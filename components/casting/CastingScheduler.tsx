@@ -117,7 +117,7 @@ export default function CastingScheduler({ showTitle, idx, sel, only, setOnly, t
 
       {layout === "list" ? (
         <div {...swipe} key={`l-${title}`} className={slideCls} data-testid="list-swipe">
-          <ListView idx={idx} sel={sel} only={only} events={events} onOpen={onOpen} onOpenEvent={onOpenEvent}
+          <ListView idx={idx} sel={sel} only={only} onOpen={onOpen}
             from={toKey(view === "month" ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : ws)}
             to={toKey(view === "month" ? new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0) : we)} />
         </div>
