@@ -13,7 +13,7 @@ import { useMySched } from "@/lib/mySched";
 import { useFavorites } from "@/lib/favorites";
 import { eventsForSession } from "@/lib/eventScope";
 import { NO_CAST, castNames, groupByDate, groupByTime, shiftDate, validDate } from "@/lib/today";
-import { readableText } from "@/lib/color";
+import { schedCard } from "@/lib/color";
 import { showColor } from "@/lib/mySchedule";
 import UserDataSync from "./UserDataSync";
 import HomeTabs from "./HomeTabs";
@@ -73,7 +73,7 @@ export default function TodayView({ shows, events = [], serverToday }: { shows: 
                   {rows.map(({ show, session: s }) => {
                     const evs = eventsForSession(events, show.id, date, s.time); // 이 공연의 이 회차(날짜+시간)에 실제로 적용되는 이벤트만(여러 개면 모두)
                     const names = castNames(show, s);
-                    const bg = showColor(show);
+                    const sc = schedCard(showColor(show));
                     const isFavShow = fav.ready && fav.shows.has(show.id);
                     const isMine = mine.ready && mine.has(s.id);
                     return (
@@ -81,7 +81,7 @@ export default function TodayView({ shows, events = [], serverToday }: { shows: 
                         {/* 줄 전체를 누르면 회차 상세로. 이벤트 배지(링크)만 그 위에서 따로 눌려요. */}
                         <Link href={`/shows/${show.id}?d=${s.date}&s=${s.id}`} aria-label={`${show.title} ${s.time} 회차 상세`} className="absolute inset-0" />
                         {/* 왼쪽 열: 공연명(가로·세로 가운데). 폭은 화면의 약 30%, 좁은 화면에서도 너무 좁아지지 않게 하한을 둬요. 높이는 오른쪽과 같이 늘어나요. */}
-                        <div className="pointer-events-none flex w-[30%] min-w-[6.5rem] max-w-[13rem] shrink-0 items-center justify-center px-2.5 py-2.5 text-center sm:px-3" style={{ backgroundColor: bg, color: readableText(bg) }}>
+                        <div className={`pointer-events-none flex w-[30%] min-w-[6.5rem] max-w-[13rem] shrink-0 items-center justify-center px-2.5 py-2.5 text-center sm:px-3 ${sc ? sc.className : "bg-slot text-onslot"}`} style={sc?.style}>
                           <h3 className="min-w-0 break-keep text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">{show.title}</h3>
                         </div>
                         {/* 오른쪽 열: 이벤트 배지 → 배우 이름 순으로 한 흐름에서 줄바꿈돼요. */}

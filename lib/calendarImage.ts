@@ -1,7 +1,7 @@
 import { DOW, actorOf, castRows, addDays, matches, toKey, visibleOn, type ShowIndex } from "./casting";
 import type { MyItem } from "./mySchedule";
 import { showColor } from "./mySchedule";
-import { isHex6, readableText } from "./color";
+import { schedulePastel } from "./color";
 
 /**
  * 달력을 PNG 이미지로 만들어요.
@@ -151,9 +151,10 @@ export async function renderCalendar(spec: ImgSpec, scale = 2): Promise<Blob> {
         const ex = x + 5, ey = y + 30 + k * (eh + IMG.gap), ew = IMG.cellW - 10;
         const dim = spec.dimOthers && !e.hit;
         ctx.globalAlpha = dim ? 0.4 : 1;
-        const fillOk = !e.hit && !!e.fill && isHex6(e.fill);
-        ctx.fillStyle = e.hit ? C.brand : fillOk ? e.fill! : C.slot; ctx.fillRect(ex, ey, ew, eh);
-        const fg = e.hit ? C.onbrand : fillOk ? readableText(e.fill!) : C.onbrand;
+        // 공연 스케줄 색은 화면 달력(라이트)과 같은 파스텔 바탕 + 진한 글자로 그려요.
+        const pas = !e.hit && e.fill ? schedulePastel(e.fill) : null;
+        ctx.fillStyle = e.hit ? C.brand : pas ? pas.bg : C.slot; ctx.fillRect(ex, ey, ew, eh);
+        const fg = e.hit ? C.onbrand : pas ? pas.fg : C.onbrand;
         if (e.color) { ctx.fillStyle = e.color; ctx.fillRect(ex, ey, 5, eh); }
         const tx = ex + (e.color ? 11 : 7), tw = ew - (e.color ? 16 : 12);
         ctx.fillStyle = fg; ctx.font = `700 14px ${FONT}`;
