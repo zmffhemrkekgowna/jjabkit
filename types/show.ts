@@ -32,6 +32,10 @@ export interface Show {
   /** 달력·일정 카드에 쓰는 공연별 스케줄 색(#rrggbb). 비어 있으면 포스터 색을 대신 써요. 회차마다 따로 저장하지 않아요. */
   color: string;
   img: string;
+  /** 처음 등록한 시각(ISO). 사용자 목록 NEW 배지·관리자 '등록' 날짜에 써요. 백업 등에서 없으면 비어 있어요. */
+  created?: string;
+  /** 회차·캐스팅을 마지막으로 바꾼 시각(ISO, DB 0020이 자동 기록). UPDATE 배지·관리자 '일정 수정' 날짜에 써요. 기록 전이면 비어 있어요. */
+  schedUpdated?: string;
   /** 기본 포스터에 얹는 글자 (공연명을 공백으로 나눔) */
   poster: string[];
   roles: Role[];

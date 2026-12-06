@@ -2,12 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* --fresh: 공연 목록 NEW 배지(초록). */
 /* --page: 화면 전체 바탕(라이트는 순백색). --bg: 카드 안의 옅은 바탕·비활성 칸(중립 회색). --line: 테두리·구분선 */
-:root { --page:#FFFFFF; --bg:#F5F5F7; --card:#FFFFFF; --ink:#1B1A22; --mute:#6A6877; --line:#E5E5EA; --brand:#8B1E3F; --onbrand:#FFFFFF; --hit:#FBE8EE; --slot:#3B2A47; --onslot:#FFFFFF; --gold:#A9761A; --ongold:#FFFFFF; }
+:root { --page:#FFFFFF; --bg:#F5F5F7; --card:#FFFFFF; --ink:#1B1A22; --mute:#6A6877; --line:#E5E5EA; --brand:#8B1E3F; --onbrand:#FFFFFF; --hit:#FBE8EE; --slot:#3B2A47; --onslot:#FFFFFF; --gold:#A9761A; --ongold:#FFFFFF; --fresh:#15803D; --onfresh:#FFFFFF; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --page:#0E0D14; --bg:#0E0D14; --card:#17161F; --ink:#F1EFF6; --mute:#9A98AA; --line:#2A2833; --brand:#E0577F; --onbrand:#1B0A12; --hit:#2A1520; --slot:#3A2D4B; --onslot:#F6F3FB; --gold:#D9A441; --ongold:#1B1204; }
+  :root:not([data-theme="light"]) { --page:#0E0D14; --bg:#0E0D14; --card:#17161F; --ink:#F1EFF6; --mute:#9A98AA; --line:#2A2833; --brand:#E0577F; --onbrand:#1B0A12; --hit:#2A1520; --slot:#3A2D4B; --onslot:#F6F3FB; --gold:#D9A441; --ongold:#1B1204; --fresh:#4ADE80; --onfresh:#052E16; }
 }
-:root[data-theme="dark"] { --page:#0E0D14; --bg:#0E0D14; --card:#17161F; --ink:#F1EFF6; --mute:#9A98AA; --line:#2A2833; --brand:#E0577F; --onbrand:#1B0A12; --hit:#2A1520; --slot:#3A2D4B; --onslot:#F6F3FB; --gold:#D9A441; --ongold:#1B1204; }
+:root[data-theme="dark"] { --page:#0E0D14; --bg:#0E0D14; --card:#17161F; --ink:#F1EFF6; --mute:#9A98AA; --line:#2A2833; --brand:#E0577F; --onbrand:#1B0A12; --hit:#2A1520; --slot:#3A2D4B; --onslot:#F6F3FB; --gold:#D9A441; --ongold:#1B1204; --fresh:#4ADE80; --onfresh:#052E16; }
 
 body { background: var(--page); color: var(--ink); font-family: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select { font-family: inherit; }
