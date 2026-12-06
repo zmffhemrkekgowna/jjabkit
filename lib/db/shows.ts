@@ -4,7 +4,7 @@ import { DbError } from "./errors";
 import type { Genre, Session, SessionInput, Show, ShowPatch } from "@/types/show";
 
 const SELECT_BASE = `
-  id, title, genre, start_date, end_date, venue, region, age_rating,
+  id, title, genre, start_date, end_date, created_at, venue, region, age_rating,
   runtime_text, early_bird_text, poster_url, poster_palette,
   roles ( id, name, short_name, sort_order, cast_members ( id, name, sort_order ) ),
   sessions ( id, starts_on, starts_at, is_curtain_call, is_time_sale,
@@ -12,12 +12,15 @@ const SELECT_BASE = `
 `;
 /** schedule_color 칸은 0009를 실행해야 생겨요. 아직 없는 DB에서도 공연이 그대로 보이도록, 칸이 없다는 오류가 나면 색 없이 다시 읽어요. */
 const SELECT = SELECT_BASE.replace("poster_palette,", "poster_palette, schedule_color,");
+/** schedule_updated_at(일정 수정일) 칸은 0020을 실행해야 생겨요. 없으면 그 칸만 빼고 다시 읽어요(배지·관리자 날짜만 비어 보여요). */
+const SELECT_FULL = SELECT.replace("created_at,", "created_at, schedule_updated_at,");
 
 interface ShowRow {
   id: string; title: string; genre: Genre;
   start_date: string | null; end_date: string | null;
   venue: string; region: string; age_rating: string; runtime_text: string; early_bird_text: string;
   poster_url: string | null; poster_palette: string; schedule_color?: string | null;
+  created_at?: string | null; schedule_updated_at?: string | null;
   roles: {
     id: string; name: string; short_name: string; sort_order: number;
     cast_members: { id: string; name: string; sort_order: number }[];
@@ -43,6 +46,8 @@ function toShow(r: ShowRow): Show {
     grad: r.poster_palette,
     color: r.schedule_color ?? "",
     img: r.poster_url ?? "",
+    created: r.created_at ?? "",
+    schedUpdated: r.schedule_updated_at ?? "",
     poster: r.title.split(" ").filter(Boolean),
     roles: [...r.roles]
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -85,7 +90,9 @@ function asShowRows(data: unknown): ShowRow[] {
 
 /* ---------- 조회 (사용자 화면) ---------- */
 async function select<T>(build: (cols: string) => PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const r = await build(SELECT);
+  // 새 칸이 아직 없는 DB(0020·0009 미실행)에서도 공연이 보이도록, 칸이 없다는 오류면 한 단계씩 빼고 다시 읽어요.
+  let r = await build(SELECT_FULL);
+  if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(SELECT);
   if (r.error && /schedule_color/i.test(r.error.message)) return run(build(SELECT_BASE));
   if (r.error) throw new Error(r.error.message);
   return r.data;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Bell, ChevronRight, ClipboardPaste, Eye, Plus, Search, Trash2 } from "lucide-react";
 import type { Show } from "@/types/show";
 import { statusOf } from "@/lib/status";
+import { coverageOf, kstDate, md, type Coverage } from "@/lib/fresh";
 import { useTodayKST } from "@/lib/useToday";
 import { StatusTag } from "../ui/Tags";
 import type { EventItem } from "@/types/event";
@@ -21,6 +22,30 @@ import ShowEventsEditor from "./ShowEventsEditor";
 type KindFilter = "all" | "뮤지컬" | "연극" | "콘서트" | "ended";
 const KINDS: [KindFilter, string][] = [["all", "전체"], ["뮤지컬", "뮤지컬"], ["연극", "연극"], ["콘서트", "콘서트"], ["ended", "종료"]];
 
+/** 업로드 현황 표시. 테두리 색만 써서 라이트·다크 모두 읽혀요. */
+const COV: Record<Exclude<Coverage, "unknown">, [string, string]> = {
+  part: ["덜 올림", "border-[#D97706] text-[#D97706]"],
+  done: ["완료", "border-line text-mute"],
+  none: ["회차 없음", "border-[#DC2626] text-[#DC2626]"],
+};
+
+/** 관리자 목록 둘째 줄: 등록일 · 일정 수정일 · 마지막 회차 / 종료일 + 현황 */
+function UploadLine({ show }: { show: Show }) {
+  const { last, state } = coverageOf(show);
+  const created = kstDate(show.created), upd = kstDate(show.schedUpdated);
+  const dot = <span aria-hidden className="opacity-50">·</span>;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-mute">
+      <span>등록 {created ? md(created) : "–"}</span>{dot}
+      <span>일정 수정 {upd ? md(upd) : "–"}</span>{dot}
+      <span>{last ? `회차 ${md(last)}까지` : ""}{last && show.end ? " / " : ""}{show.end ? `종료 ${md(show.end)}` : last ? "" : "종료일 없음"}</span>
+      {state !== "unknown" && <span className={`rounded-full border px-1.5 py-px text-[11px] font-bold ${COV[state][1]}`}>{COV[state][0]}</span>}
+    </span>
+  );
+}
+/** 덜 올린 공연: 회차가 없거나 마지막 회차가 종료일보다 앞이고, 아직 종료되지 않은 공연 */
+const lacking = (x: Show, today: string) => { const st = coverageOf(x).state; return (st === "part" || st === "none") && statusOf(x, today) !== "ended"; };
+
 export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport }: { shows: Show[]; events: EventItem[]; onWriteNotice: (show: Show) => void; onOpenImport?: () => void }) {
   // aid가 없으면 공연 목록, 있으면 그 공연의 상세 관리 화면이에요.
   const today = useTodayKST();
@@ -28,6 +53,7 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
   const [ask, setAsk] = useState(false);
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<KindFilter>("all");
+  const [lack, setLack] = useState(false);
   const { run, msg, setMsg } = useAdminRun();
   const show = aid ? shows.find((s) => s.id === aid) : undefined; // 삭제 등으로 사라지면 자동으로 목록으로 돌아가요
   const evOf = (id: string) => events.filter((e) => e.showId === id);
@@ -41,8 +67,10 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
     // 검색어와 종류 탭(전체·뮤지컬·연극·콘서트·종료)은 함께 적용돼요. 종료는 종료일이 오늘보다 이전인 공연이에요(종료일이 오늘이면 아직 공연 중).
     const needle = q.trim().toLowerCase();
     const kindOk = (x: Show) => kind === "all" || (kind === "ended" ? statusOf(x, today) === "ended" : x.genre === kind);
-    const shown = shows.filter((x) =>
+    const base = shows.filter((x) =>
       kindOk(x) && (!needle || (x.title || "(제목 없음)").toLowerCase().includes(needle)));
+    const lackN = base.filter((x) => lacking(x, today)).length;
+    const shown = lack ? base.filter((x) => lacking(x, today)) : base;
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -72,17 +100,24 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
               </div>
               <span className="shrink-0 text-xs text-mute">{shown.length === shows.length ? `공연 ${shows.length}개` : `${shown.length} / ${shows.length}개`}</span>
             </div>
+            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm">
+              <input type="checkbox" checked={lack} onChange={(e) => setLack(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
+              일정 덜 올린 공연만 보기 <b className="text-[#D97706]">{lackN}</b>
+            </label>
             {shown.length === 0 ? (
-              <p role="status" className="rounded-xl border border-dashed border-line py-10 text-center text-sm text-mute">검색 결과가 없습니다.</p>
+              <p role="status" className="rounded-xl border border-dashed border-line py-10 text-center text-sm text-mute">{lack ? "일정을 덜 올린 공연이 없어요." : "검색 결과가 없습니다."}</p>
             ) : (
               <ul aria-label="공연 목록" className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
                 {shown.map((x) => (
                   <li key={x.id}>
-                    <button onClick={() => pick(x.id)} aria-label={`${x.title || "(제목 없음)"} 관리`} className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-hit">
-                      <span className="min-w-0 flex-1 truncate font-medium">{x.title || "(제목 없음)"}</span>
-                      <span className="shrink-0 text-xs text-mute">{x.genre}</span>
-                      <StatusTag status={statusOf(x, today)} className="shrink-0" />
-                      <ChevronRight size={16} aria-hidden className="shrink-0 text-mute" />
+                    <button onClick={() => pick(x.id)} aria-label={`${x.title || "(제목 없음)"} 관리`} className="block w-full px-4 py-3 text-left hover:bg-hit">
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate font-medium">{x.title || "(제목 없음)"}</span>
+                        <span className="shrink-0 text-xs text-mute">{x.genre}</span>
+                        <StatusTag status={statusOf(x, today)} className="shrink-0" />
+                        <ChevronRight size={16} aria-hidden className="shrink-0 text-mute" />
+                      </span>
+                      <UploadLine show={x} />
                     </button>
                   </li>
                 ))}

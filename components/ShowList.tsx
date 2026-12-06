@@ -10,7 +10,8 @@ import { isClosingSoon, statusOf, type ShowStatus } from "@/lib/status";
 import { useTodayKST } from "@/lib/useToday";
 import { useFavorites } from "@/lib/favorites";
 import { HeartButton } from "./ui/HeartButton";
-import { StatusTag } from "./ui/Tags";
+import { FreshBadge, StatusTag } from "./ui/Tags";
+import { freshBadge } from "@/lib/fresh";
 import HomeTabs from "./HomeTabs";
 import AdSenseBanner from "./ads/AdSenseBanner";
 import { ADSENSE_SLOT_LIST } from "@/lib/ads";
@@ -177,7 +178,7 @@ export default function ShowList({ shows }: { shows: Show[] }) {
                 <Link href={`/shows/${s.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-2 py-3 pl-1 pr-2 hover:text-brand lg:pl-3">
                   <Thumb show={s} />
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-base font-bold leading-snug"><Hit text={s.title} q={q} /></span>
+                    <span className="block break-words text-base font-bold leading-snug"><Hit text={s.title} q={q} />{(() => { const b = freshBadge(s, today); return b && <FreshBadge kind={b} />; })()}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-mute">
                       <StatusTag status={statusOf(s, today)} closing={isClosingSoon(s, today)} />
                       <span>{s.genre}</span>
