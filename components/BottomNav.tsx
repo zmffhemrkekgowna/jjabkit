@@ -6,12 +6,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarClock, CalendarHeart, House, UserRound, UserRoundSearch } from "lucide-react";
 
 export type MyTab = "show" | "actor" | "fsched" | "sched" | "stats";
-/** 마이페이지 탭: 관심 공연 / 관심 배우 / 관심 배우 일정(fsched) / 내 일정(sched, 기본) */
-export const myTabOf = (v: string | null | undefined): MyTab => (v === "show" || v === "actor" || v === "fsched" || v === "stats" ? v : "sched");
+/** 마이페이지 탭: 관심 공연 / 관심 배우(actor, 기본) / 관심 배우 일정(fsched) / 내 일정(sched) / 통계.
+ *  탭 지정 없이 /my로 오면 관심 배우가 먼저 보여요(내 일정은 하단 '내일정' 메뉴가 따로 있어서, 2026-12). */
+export const myTabOf = (v: string | null | undefined): MyTab => (v === "show" || v === "sched" || v === "fsched" || v === "stats" ? v : "actor");
 
 /**
  * 내일정·배우일정은 새 화면이 아니라 마이페이지의 해당 탭(?tab=)으로 바로 가는 메뉴예요.
- * 마이페이지 버튼은 탭 지정 없이 /my(기존 기본 화면)로 가요.
+ * 마이페이지 버튼은 탭 지정 없이 /my로 가요(관심 배우 탭이 먼저 보여요).
  * 데이터 백업(/backup)은 하단 메뉴에서 빠지고 마이페이지 상단 '데이터 백업' 버튼으로 들어가요(주소·기능은 그대로).
  */
 const ITEMS = [
