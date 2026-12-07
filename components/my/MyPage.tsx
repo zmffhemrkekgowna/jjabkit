@@ -12,7 +12,7 @@ import { myTabOf, type MyTab } from "../BottomNav";
 
 
 
-import { CalendarPlus, ChevronLeft, ChevronRight, Heart, Search, Star, X } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, DatabaseBackup, Heart, Search, Star, X } from "lucide-react";
 import type { Show } from "@/types/show";
 import { DOW, addDays, buildIndex, fmtDate, fromKey, toKey } from "@/lib/casting";
 import { useFavorites } from "@/lib/favorites";
@@ -122,9 +122,13 @@ export default function MyPage({ shows }: { shows: Show[] }) {
   return (
     <div className="mx-auto max-w-3xl pb-10 lg:max-w-5xl">
       <UserDataSync shows={shows} />
-      <header className="px-4 pb-3 pt-5">
-        <h1 className="font-serif text-xl font-bold">마이페이지</h1>
-        <p className="mt-1 text-xs text-mute">하트로 등록한 관심 공연·관심 배우와 내가 추가한 일정이 이 브라우저에 저장돼요.</p>
+      <header className="flex items-start gap-3 px-4 pb-3 pt-5">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-xl font-bold">마이페이지</h1>
+          <p className="mt-1 text-xs text-mute">하트로 등록한 관심 공연·관심 배우와 내가 추가한 일정이 이 브라우저에 저장돼요.</p>
+        </div>
+        {/* 데이터 백업은 하단 메뉴에서 빠져서 여기서 들어가요(2026-12). 화면·기능은 기존 /backup 그대로 */}
+        <Link href="/backup" className="jjk-btn jjk-btn-plain shrink-0 gap-1 px-3 text-xs"><DatabaseBackup size={14} aria-hidden />데이터 백업</Link>
       </header>
 
       <nav role="tablist" className="sticky top-11 z-30 flex overflow-x-auto border-b border-line bg-page px-2 sm:px-4">
