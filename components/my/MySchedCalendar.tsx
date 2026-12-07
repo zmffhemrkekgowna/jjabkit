@@ -8,7 +8,8 @@ import { showColor } from "@/lib/mySchedule";
 import { schedCard } from "@/lib/color";
 import { castNames } from "@/lib/ics";
 import { CurtainTag } from "../ui/Tags";
-import { useWatched } from "@/lib/watched";
+import { matches, useWatched } from "@/lib/watched";
+import { hasEnded, useAutoSkip } from "@/lib/autoWatched";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 
 type Item = { show: Show; session: Show["sessions"][number] };
@@ -28,6 +29,15 @@ export default function MySchedCalendar({ items, now, today, onRemove, onOpenSes
   const watched = useWatched();
   const refOf = (i: Item) => ({ sessionId: i.session.id, showId: i.show.id, show: i.show.title, date: i.session.date, time: i.session.time });
   const isWatched = (i: Item) => watched.has(refOf(i));
+  const autoSkip = useAutoSkip();
+  /** 지금 관극 완료 기록이 자동으로 생긴 것인지 */
+  const isAuto = (i: Item) => !!watched.records.find((x) => matches(x, refOf(i)))?.auto;
+  // 완료를 취소하면 그 회차는 다시 자동 완료되지 않게 되돌림 목록에 넣고, 직접 완료로 표시하면 목록에서 빼요.
+  const toggleWatched = (i: Item) => {
+    const r = refOf(i);
+    if (isWatched(i)) { watched.unmark(r); autoSkip.add(i.session.id); }
+    else { autoSkip.remove(i.session.id); watched.mark({ ...r, actors: castNames(i.show, i.session), genre: i.show.genre }); }
+  };
 
   const byDate = useMemo(() => {
     const m = new Map<string, Item[]>();
@@ -125,13 +135,13 @@ export default function MySchedCalendar({ items, now, today, onRemove, onOpenSes
         </section>
       )}
 
-      {detailItem && <DetailDialog item={detailItem} past={isPast(detailItem)} watched={isWatched(detailItem)} onToggleWatched={() => { const r = refOf(detailItem); if (isWatched(detailItem)) watched.unmark(r); else watched.mark({ ...r, actors: castNames(detailItem.show, detailItem.session), genre: detailItem.show.genre }); }} onClose={closeDetail} onRemove={onRemove} onOpenSession={onOpenSession} />}
+      {detailItem && <DetailDialog item={detailItem} past={isPast(detailItem)} watched={isWatched(detailItem)} auto={isAuto(detailItem)} ended={hasEnded(detailItem.show, detailItem.session, now)} skipped={autoSkip.skip.has(detailItem.session.id)} onToggleWatched={() => toggleWatched(detailItem)} onClose={closeDetail} onRemove={onRemove} onOpenSession={onOpenSession} />}
     </div>
   );
 }
 
-function DetailDialog({ item, past, watched, onToggleWatched, onClose, onRemove, onOpenSession }: {
-  item: Item; past: boolean; watched: boolean; onToggleWatched: () => void; onClose: () => void; onRemove: (id: string) => void; onOpenSession: (i: Item) => void;
+function DetailDialog({ item, past, watched, auto, ended, skipped, onToggleWatched, onClose, onRemove, onOpenSession }: {
+  item: Item; past: boolean; watched: boolean; auto: boolean; ended: boolean; skipped: boolean; onToggleWatched: () => void; onClose: () => void; onRemove: (id: string) => void; onOpenSession: (i: Item) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -161,9 +171,14 @@ function DetailDialog({ item, past, watched, onToggleWatched, onClose, onRemove,
         <div className="mt-4 rounded-xl border border-line bg-bg p-3">
           <button onClick={onToggleWatched} disabled={!past && !watched} aria-pressed={watched}
             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-bold disabled:opacity-50 ${watched ? "border-brand bg-brand text-onbrand" : "border-brand text-brand"}`}>
-            <Check size={15} aria-hidden />{watched ? "관극 완료 (누르면 취소)" : "관극 완료로 표시"}
+            <Check size={15} aria-hidden />{watched ? (auto ? "자동 관극 완료 · 누르면 관람 예정으로 되돌리기" : "관극 완료 (누르면 취소)") : "관극 완료로 표시"}
           </button>
-          <p className="mt-1.5 text-xs text-mute">{watched ? "관극 통계에 반영돼요." : past ? "직접 표시한 회차만 관극 통계에 들어가요." : "공연이 시작된 뒤에 표시할 수 있어요."}</p>
+          <p className="mt-1.5 text-xs text-mute">{watched
+            ? (auto ? "공연이 끝나 자동으로 관극 완료됐어요. 안 보셨으면 눌러서 되돌려 주세요." : "관극 통계에 반영돼요.")
+            : skipped ? "자동 완료를 되돌린 회차예요. 다시 자동 완료되지 않아요. 보셨으면 직접 표시해 주세요."
+            : past && !ended ? "공연이 끝나면 자동으로 관극 완료돼요. 지금 바로 표시할 수도 있어요."
+            : past ? "관극 통계에 들어가지 않은 회차예요. 보셨으면 표시해 주세요."
+            : "공연이 끝나면 자동으로 관극 완료돼요."}</p>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button onClick={() => { onClose(); onOpenSession(item); }} className="min-h-[44px] rounded-lg border border-line px-3 text-sm font-medium hover:border-brand">회차 전체 보기</button>

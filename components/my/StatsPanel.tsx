@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Drama, Ticket, Trash2, Users, type LucideIcon } from "lucide-react";
 import { recId, unlinkedOf, useWatched } from "@/lib/watched";
+import { useAutoSkip } from "@/lib/autoWatched";
 import { UNCLASSIFIED, computeStats, type Count } from "@/lib/stats";
 
 /** 관극 대시보드 팔레트: 채도를 낮춘 파스텔. 버건디(브랜드색)는 '가장 많이'·1위 같은 포인트에만 써요. */
@@ -87,9 +88,10 @@ function StatCard({ label, value, unit, color, Icon, className = "" }: { label: 
 }
 const card = "rounded-2xl border border-line bg-card p-4";
 
-/** 관극 통계: '관극 완료'로 직접 표시한 회차만 세요. 관심 배우의 출연 일정이나 예정 일정은 들어가지 않아요. */
+/** 관극 통계: 관극 완료 기록(직접 표시 + 공연이 끝나 자동 완료, lib/autoWatched.ts)만 세요. 관심 배우의 출연 일정이나 예정 일정은 들어가지 않아요. */
 export default function StatsPanel({ shows = [] }: { shows?: { id: string; title: string; genre?: string; sessions?: { id: string; date: string; time: string }[] }[] }) {
   const w = useWatched();
+  const autoSkip = useAutoSkip(); // 자동 기록을 지우면 다시 자동 완료되지 않게 되돌림 목록에 넣어요
   const [year, setYear] = useState<string | "all">("");
   const [ask, setAsk] = useState<string | null>(null);
   // 펼친 달(YYYY-MM). 처음엔 모두 접혀 있고, 여러 달을 동시에 펼칠 수 있어요. 저장하지 않아요.
@@ -104,8 +106,8 @@ export default function StatsPanel({ shows = [] }: { shows?: { id: string; title
   if (w.records.length === 0) {
     return (
       <div className="rounded-2xl border border-line bg-card p-8 text-center">
-        <p className="font-medium">아직 관극 완료로 표시한 공연이 없어요.</p>
-        <p className="mt-1 text-sm text-mute">‘내 일정’에서 이미 본 회차를 열고 ‘관극 완료로 표시’를 누르면 여기에 통계가 쌓여요. 표시하지 않은 일정은 세지 않아요.</p>
+        <p className="font-medium">아직 관극 완료한 공연이 없어요.</p>
+        <p className="mt-1 text-sm text-mute">‘내 일정’에 담은 회차는 공연이 끝나면 자동으로 관극 완료되어 여기에 통계가 쌓여요. 자동 완료를 되돌린 회차는 세지 않아요.</p>
         <Link href="/my?tab=sched" className="mt-3 inline-flex min-h-[44px] items-center rounded-lg border border-brand px-4 text-sm font-bold text-brand">내 일정으로</Link>
       </div>
     );
@@ -195,7 +197,7 @@ export default function StatsPanel({ shows = [] }: { shows?: { id: string; title
                     <span className="mt-0.5 block text-xs leading-snug text-mute [overflow-wrap:anywhere]">{r.actors.join(" · ") || "출연진 정보 없음"}</span>
                   </span>
                   {ask === k
-                    ? <><button onClick={() => { w.removeRecord(r); setAsk(null); }} className="min-h-[44px] rounded-lg bg-brand px-3 text-sm font-bold text-onbrand">기록 삭제</button><button onClick={() => setAsk(null)} className="min-h-[44px] rounded-lg border border-line px-3 text-sm">취소</button></>
+                    ? <><button onClick={() => { w.removeRecord(r); if (r.auto && r.sessionId) autoSkip.add(r.sessionId); setAsk(null); }} className="min-h-[44px] rounded-lg bg-brand px-3 text-sm font-bold text-onbrand">기록 삭제</button><button onClick={() => setAsk(null)} className="min-h-[44px] rounded-lg border border-line px-3 text-sm">취소</button></>
                     : <button onClick={() => setAsk(k)} aria-label={`${r.date} ${r.show} 관극 기록 삭제`} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-mute opacity-60 hover:text-brand hover:opacity-100 focus-visible:opacity-100"><Trash2 size={15} aria-hidden /></button>}
                 </li>
             );

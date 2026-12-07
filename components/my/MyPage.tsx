@@ -28,6 +28,7 @@ import ShowCard from "../ShowCard";
 import SessionSheet from "../casting/SessionSheet";
 import StatsPanel from "./StatsPanel";
 import UserDataSync from "../UserDataSync";
+import AutoWatched from "./AutoWatched";
 import MySchedCalendar from "./MySchedCalendar";
 import ShareBar from "../ShareBar";
 import { mySchedSpec } from "@/lib/calendarImage";
@@ -40,7 +41,7 @@ const TAB_HELP: Record<Tab, string> = {
   show: "하트로 담아 둔 공연 모음이에요.",
   actor: "하트로 담아 둔 배우와 그 배우가 나오는 공연이에요.",
   fsched: "관심 배우가 출연하는 모든 회차예요. 내가 보러 가기로 한 날과는 별개예요.",
-  stats: "내 일정에서 ‘관극 완료’로 직접 표시한 회차만 센 통계예요. 관심 배우의 출연 일정이나 앞으로의 일정은 들어가지 않아요.",
+  stats: "내 일정에 담은 회차는 공연이 끝나면 자동으로 관극 완료되어 여기에 세요. 되돌린 회차, 관심 배우의 출연 일정, 앞으로의 일정은 들어가지 않아요.",
   sched: "내가 직접 ‘내 일정 추가’로 담은 관람 일정이에요.",
 };
 const firstOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
@@ -122,6 +123,7 @@ export default function MyPage({ shows }: { shows: Show[] }) {
   return (
     <div className="mx-auto max-w-3xl pb-10 lg:max-w-5xl">
       <UserDataSync shows={shows} />
+      <AutoWatched shows={shows} />
       <header className="flex items-start gap-3 px-4 pb-3 pt-5">
         <div className="min-w-0 flex-1">
           <h1 className="font-serif text-xl font-bold">마이페이지</h1>
