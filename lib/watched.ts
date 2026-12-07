@@ -5,7 +5,8 @@ import { isRealDate } from "./period";
 
 /**
  * 관극 완료 기록. '내 일정'(jjabkit-mysched-v1)과는 저장 위치부터 따로예요.
- * - 내 일정에 있는 회차를 사용자가 직접 '관극 완료'로 표시했을 때만 기록이 생겨요. (자동 변환 없음)
+ * - 내 일정에 있는 회차를 사용자가 직접 '관극 완료'로 표시하거나, 내 일정 회차의 공연이 끝나면 자동으로 기록돼요(auto: true, lib/autoWatched.ts).
+ *   자동 기록은 그 회차가 내 일정에 있는 동안만 유지돼요. 직접 표시한 기록은 예전처럼 내 일정에서 지워도 남아요.
  * - 공연 데이터가 나중에 바뀌어도 통계가 흔들리지 않게, 표시한 순간의 공연명·날짜·시간·출연 배우를 함께 적어 둬요.
  * - 기록은 회차 id(sessionId)를 최우선으로 구분해요. 공연명·날짜·시간은 id가 없는 예전 기록과 백업 파일을 위한 보조 수단이에요.
  *   (제목이 같고 날짜·시간까지 같은 서로 다른 공연이 있어도 기록이 하나로 합쳐지지 않아요.)
@@ -17,7 +18,9 @@ const MAX = 5000;
 
 export interface WatchedRecord { show: string; showId: string; /** 회차 id. 예전 기록·예전 백업에는 비어 있을 수 있어요 */ sessionId: string; date: string; time: string; actors: string[]; at: string;
   /** 관극 완료로 표시한 순간의 공연 장르(뮤지컬·연극·콘서트). 예전 기록에는 없어요(선택 항목이라 예전 기록·백업은 그대로 쓸 수 있어요). */
-  genre?: string }
+  genre?: string;
+  /** 공연이 끝나 자동으로 관극 완료된 기록이면 true. 직접 표시한 기록·예전 기록에는 없어요. */
+  auto?: boolean }
 
 /** 같은 기록인지 가르는 식별자: 회차 id가 있으면 그것, 없으면 공연 id(없으면 공연명)+날짜+시간 */
 export const recId = (r: { sessionId?: string; showId?: string; show: string; date: string; time: string }) =>
@@ -56,6 +59,7 @@ export function cleanRecordsDetailed(raw: unknown): CleanResult {
       at: typeof r.at === "string" ? r.at.slice(0, 40) : "",
     };
     if (typeof r.genre === "string" && (GENRES as readonly string[]).includes(r.genre)) rec.genre = r.genre;
+    if (r.auto === true) rec.auto = true;
     if (!seen.has(recId(rec))) seen.set(recId(rec), rec);
   });
   return { records: [...seen.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), rejected, total: raw.length };
@@ -110,6 +114,19 @@ export function unlinkedOf(records: WatchedRecord[], shows: ShowLite[]): Watched
   return records.filter((r) => !r.sessionId || !live.has(r.sessionId));
 }
 
+/**
+ * 자동 관극 완료 반영 계산(저장은 안 해요). 바뀐 게 없으면 null.
+ * - keep(내 일정 회차 id)에 없는 자동 기록은 빼요. 직접 표시한 기록은 그대로.
+ * - add 중 이미 기록(자동·직접 모두)이 있는 회차는 건너뛰어요 → 같은 회차가 두 번 세지지 않아요.
+ */
+export function mergeAuto(records: WatchedRecord[], add: Omit<WatchedRecord, "at" | "auto">[], keep: Set<string>, at: string): WatchedRecord[] | null {
+  const kept = records.filter((x) => !(x.auto && x.sessionId && !keep.has(x.sessionId)));
+  const fresh: WatchedRecord[] = [];
+  for (const r of add) if (!kept.some((x) => matches(x, r)) && !fresh.some((x) => matches(x, r))) fresh.push({ ...r, at, auto: true });
+  if (fresh.length === 0 && kept.length === records.length) return null;
+  return cleanRecords([...kept, ...fresh]);
+}
+
 let cache: WatchedRecord[] = [];
 let loaded = false;
 const subs = new Set<() => void>();
@@ -144,7 +161,17 @@ export function useWatched() {
   const replaceAll = useCallback((next: WatchedRecord[]) => commit(cleanRecords(next)), []);
   /** 공연 데이터가 바뀐 뒤 기록과 회차를 이어 줘요. 바뀐 게 없으면 저장하지 않아요. */
   const link = useCallback((shows: ShowLite[]) => { const r = linkRecords(cache, shows); if (r.changed) commit(r.records); }, []);
+  /**
+   * 자동 관극 완료를 한 번에 반영해요(저장 1번). add: 새로 자동 완료할 회차(이미 기록이 있으면 건너뜀 → 중복 없음).
+   * keep: 지금 내 일정에 있는 회차 id. 자동 기록 중 내 일정에서 빠진 회차의 기록은 지워요(직접 표시한 기록은 건드리지 않아요).
+   * 바뀐 게 없으면 저장하지 않아요.
+   */
+  const applyAuto = useCallback((add: Omit<WatchedRecord, "at" | "auto">[], keep: Set<string>) => {
+    if (!loaded) load(); // 저장된 기록을 읽기 전에 덮어쓰지 않게 꼭 먼저 읽어요
+    const next = mergeAuto(cache, add, keep, new Date().toISOString());
+    if (next) commit(next);
+  }, []);
   /** 저장소에 지금 실제로 들어 있는 기록(복원 검증용) */
   const stored = useCallback((): WatchedRecord[] => { try { return cleanRecords(JSON.parse(localStorage.getItem(WATCHED_KEY) ?? "{}").records); } catch { return []; } }, []);
-  return { records, has, mark, unmark, removeRecord, replaceAll, link, stored };
+  return { records, has, mark, unmark, removeRecord, replaceAll, link, applyAuto, stored };
 }
