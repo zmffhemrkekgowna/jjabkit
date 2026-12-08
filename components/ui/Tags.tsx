@@ -16,9 +16,9 @@ export function CurtainTag() {
   );
 }
 
-/** 공연 목록 공연명 옆 배지. NEW(초록): 등록 후 7일 / UPDATE(버건디 테두리): 최근 7일 안에 일정이 바뀐 공연. lib/fresh.ts 참고 */
+/** 공연 목록 공연명 옆 배지. NEW(초록): 등록 후 7일 / UPDATE(초록 테두리 — NEW와 같은 색, 모양으로 구분. 2026-12 사용자 요청으로 버건디에서 변경): 최근 7일 안에 일정이 바뀐 공연. lib/fresh.ts 참고 */
 export function FreshBadge({ kind }: { kind: "new" | "update" }) {
   return kind === "new"
     ? <span className="ml-1.5 inline-block rounded bg-[var(--fresh)] px-1.5 py-0.5 align-[2px] text-[10px] font-extrabold leading-none tracking-wide text-[var(--onfresh)]" title="새로 올라온 공연">NEW</span>
-    : <span className="ml-1.5 inline-block rounded border border-brand bg-card px-1 py-[1px] align-[2px] text-[10px] font-extrabold leading-none tracking-wide text-brand" title="최근 일정이 업데이트된 공연">UPDATE</span>;
+    : <span className="ml-1.5 inline-block rounded border border-[var(--fresh)] bg-card px-1 py-[1px] align-[2px] text-[10px] font-extrabold leading-none tracking-wide text-[var(--fresh)]" title="최근 일정이 업데이트된 공연">UPDATE</span>;
 }
