@@ -6,3 +6,5 @@
  */
 export const DONATE_URL = "https://qr.kakaopay.com/FWpJHOf2v";
 export const DONATE_MIN_WON = 100;
+/** 컴퓨터에서 링크를 누르면 보여줄 QR 이미지(public/donate-qr.svg, DONATE_URL로 만든 것). 링크를 바꾸면 QR도 다시 만들어야 해요. */
+export const DONATE_QR_SRC = "/donate-qr.svg";
