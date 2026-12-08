@@ -30,6 +30,7 @@ import StatsPanel from "./StatsPanel";
 import UserDataSync from "../UserDataSync";
 import AutoWatched from "./AutoWatched";
 import MySchedCalendar from "./MySchedCalendar";
+import DonateCard from "./DonateCard";
 import ShareBar from "../ShareBar";
 import { mySchedSpec } from "@/lib/calendarImage";
 import { buildIcs, castNames, icsActorsFileName, icsFileName } from "@/lib/ics";
@@ -353,6 +354,8 @@ export default function MyPage({ shows }: { shows: Show[] }) {
           </div>
         ))}
       </main>
+
+      <DonateCard />
 
       {sheet && sheetIdx && (
         <SessionSheet idx={sheetIdx} date={sheet.date} focusId={sheet.sid} sel={sheetSel} only={false} toggle={() => {}} favMode onClose={() => setSheet(null)} />
