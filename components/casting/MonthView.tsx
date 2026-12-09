@@ -1,7 +1,7 @@
 "use client";
 
 import SlotCard from "./SlotCard";
-import { DOW, actorOf, castRows, addDays, fmtDate, matches, toKey, visibleOn, type ShowIndex } from "@/lib/casting";
+import { DOW, actorOf, castRows, dayHasChange, addDays, fmtDate, matches, toKey, visibleOn, type ShowIndex } from "@/lib/casting";
 import type { EventItem } from "@/types/event";
 import { readableOn } from "@/lib/color";
 import { eventColor } from "@/lib/eventColor";
@@ -70,23 +70,26 @@ export default function MonthView({ idx, cursor, sel, only, today, events = [], 
                     const list = visibleOn(idx, k, sel, only);
                     const hit = sel.size > 0 ? list.filter((s) => matches(idx, s, sel)).length : 0;
                     const isToday = k === today;
+                    const changedDay = dayHasChange(idx, k);
                     const dateCls = !inMonth[i] ? "opacity-30" : day.getDay() === 0 ? "text-brand" : "";
                     return (
                       <div key={k} role="gridcell" data-date={k} aria-selected={k === selected} className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 px-0.5 pb-0.5 sm:min-h-[5rem] sm:gap-1 sm:px-1 sm:pb-1 ${hit > 0 ? "bg-hit" : !inMonth[i] ? "bg-bg" : "bg-card"} ${k === selected ? "outline outline-2 -outline-offset-2 outline-[var(--brand)]" : ""}`}>
                         {onSelectDate ? (
-                          <button onClick={() => onSelectDate(k)} aria-label={`${fmtDate(day)} 회차 보기`} className="flex h-7 shrink-0 items-center justify-center">
+                          <button onClick={() => onSelectDate(k)} aria-label={`${fmtDate(day)} 회차 보기${changedDay ? ", 캐스팅 변경 있음" : ""}`} className="flex h-7 shrink-0 items-center justify-center">
                             <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] tabular-nums sm:text-xs ${isToday ? "bg-brand font-bold text-onbrand" : dateCls}`}>{day.getDate()}</span>
+                            {changedDay && <span aria-hidden className={`jjk-change -ml-0.5 text-[12px] font-black leading-none sm:text-[13px] ${!inMonth[i] ? "opacity-30" : ""}`}>!</span>}
                           </button>
                         ) : (
                           <span className="flex h-7 shrink-0 items-center justify-center">
                             <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] tabular-nums sm:text-xs ${isToday ? "bg-brand font-bold text-onbrand" : dateCls}`}>{day.getDate()}</span>
+                            {changedDay && <span aria-label="캐스팅 변경 있음" className={`jjk-change -ml-0.5 text-[12px] font-black leading-none sm:text-[13px] ${!inMonth[i] ? "opacity-30" : ""}`}>!</span>}
                           </span>
                         )}
                         {lanes > 0 && <span aria-hidden style={{ height: `calc(${lanes} * var(--lane))` }} className="block shrink-0" />}
                         {list.map((s) => {
                           const ok = sel.size > 0 && matches(idx, s, sel);
-                          const all = castRows(idx, s).map((x) => x.a.n);
-                          return <SlotCard key={s.id} color={color} time={s.time} star={s.curtain} all={all} state={sel.size > 0 ? (ok ? "hit" : "dim") : "normal"} onClick={() => onOpen(k, s.id)} ariaLabel={`${fmtDate(day)} ${s.time} ${all.join(", ")}, 전체 출연진 보기`} />;
+                          const rows = castRows(idx, s), all = rows.map((x) => x.a.n), from = rows.map((x) => x.from);
+                          return <SlotCard key={s.id} color={color} time={s.time} star={s.curtain} all={all} from={from} state={sel.size > 0 ? (ok ? "hit" : "dim") : "normal"} onClick={() => onOpen(k, s.id)} ariaLabel={`${fmtDate(day)} ${s.time} ${rows.map((x) => (x.from ? `${x.a.n}(${x.from}에서 변경)` : x.a.n)).join(", ")}, 전체 출연진 보기`} />;
                         })}
                       </div>
                     );

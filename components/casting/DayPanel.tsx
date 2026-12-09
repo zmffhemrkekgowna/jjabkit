@@ -60,11 +60,11 @@ export default function DayPanel({ idx, date, sel, only, events = [], onOpen, on
                       ))}
                     </span>
                     <span className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm min-[480px]:grid-cols-2 lg:grid-cols-1">
-                      {castRows(idx, s).map(({ key, role, a }) => {
+                      {castRows(idx, s).map(({ key, role, a, from }) => {
                         return (
                           <span key={key} className={`flex min-w-0 gap-1.5 ${sel.has(a.id) ? "font-bold text-brand" : ""}`}>
                             {role && <span className="w-14 shrink-0 break-keep text-xs leading-5 text-mute">{role.short || role.name}</span>}
-                            <span className="min-w-0 break-words">{a.n}</span>
+                            <span className="min-w-0 break-words">{from && <><s className="text-mute">{from}</s> → </>}{a.n}{from && <span className="sr-only"> (캐스팅 변경)</span>}</span>
                           </span>
                         );
                       })}

@@ -1,6 +1,7 @@
 import { posterTypeOf, toStaticPoster } from "@/lib/posterFile";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DbError } from "./errors";
+import { applyCastChanges, fetchCastChangesForShows } from "./castChanges";
 import type { Genre, Session, SessionInput, Show, ShowPatch } from "@/types/show";
 
 const SELECT_BASE = `
@@ -218,4 +219,15 @@ export async function uploadPoster(db: SupabaseClient, showId: string, file: Fil
   const { error } = await db.storage.from("posters").upload(path, f, { contentType, cacheControl: "31536000" });
   if (error) throw new Error(error.message);
   return db.storage.from("posters").getPublicUrl(path).data.publicUrl;
+}
+
+/* ---------- 사용자 화면: 캐스팅 변경(0021)을 덧씌운 공연 ---------- */
+/** 오늘공연·마이페이지·공연 상세처럼 회차 캐스팅을 보여 주는 사용자 화면용. 관리자 화면은 원래 캐스팅(fetchShows)을 써요. */
+export async function fetchShowsWithChanges(db: SupabaseClient): Promise<Show[]> {
+  const [shows, changes] = await Promise.all([fetchShows(db), fetchCastChangesForShows(db)]);
+  return applyCastChanges(shows, changes);
+}
+export async function fetchShowWithChanges(db: SupabaseClient, id: string): Promise<Show | null> {
+  const [show, changes] = await Promise.all([fetchShow(db, id), fetchCastChangesForShows(db, id)]);
+  return show ? applyCastChanges([show], changes)[0] : null;
 }
