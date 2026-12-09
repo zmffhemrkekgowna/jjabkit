@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ShowDetail from "@/components/ShowDetail";
-import { fetchShow } from "@/lib/db/shows";
+import { fetchShowWithChanges } from "@/lib/db/shows";
 import { fetchEventsSafe } from "@/lib/db/events";
 import { readPublic } from "@/lib/supabase/public";
 import { showMetadata } from "@/lib/shareMeta";
@@ -17,7 +17,7 @@ export function generateStaticParams() { return []; }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 같은 요청 안에서 공연을 한 번만 불러와요(화면과 링크 미리보기가 함께 써요). */
-const getShow = cache(async (id: string) => readPublic((db) => fetchShow(db, id), null));
+const getShow = cache(async (id: string) => readPublic((db) => fetchShowWithChanges(db, id), null));
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;

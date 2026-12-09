@@ -67,15 +67,17 @@ export function buildIndex(show: Show): ShowIndex {
 export const actorOf = (idx: ShowIndex, id: string | undefined): ActorInfo => (id && (idx.actors.get(id) ?? idx.actors.get(idx.alias.get(id) ?? ""))) || UNKNOWN;
 
 /** 회차의 출연진 한 줄. 연극·뮤지컬은 배역마다 한 줄(미정 포함, 예전과 같아요). 콘서트는 정해진 출연자만, 슬롯 이름 없이 한 명씩 나와요. */
-export interface CastRow { key: string; role: Role | null; a: ActorInfo }
+/** from: 캐스팅 변경으로 바뀐 배역이면 변경 전 배우 이름(달력형·회차 상세에서 취소선으로 보여 줘요). a는 이미 바뀐 배우예요. */
+export interface CastRow { key: string; role: Role | null; a: ActorInfo; from?: string }
 export function castRows(idx: ShowIndex, s: Session): CastRow[] {
-  if (!idx.concert) return idx.roles.map((r) => ({ key: r.id, role: r, a: actorOf(idx, s.cast[r.id]) }));
+  const ch = s.changes;
+  if (!idx.concert) return idx.roles.map((r) => ({ key: r.id, role: r, a: actorOf(idx, s.cast[r.id]), from: ch?.[r.id] }));
   const seen = new Set<string>();
   const out: CastRow[] = [];
   for (const r of idx.roles) {
     const a = actorOf(idx, s.cast[r.id]);
     if (!a.id || seen.has(a.id)) continue;
-    seen.add(a.id); out.push({ key: r.id, role: null, a });
+    seen.add(a.id); out.push({ key: r.id, role: null, a, from: ch?.[r.id] });
   }
   return out;
 }
@@ -98,6 +100,10 @@ export function matches(idx: ShowIndex, s: Session, sel: Set<string>): boolean {
   if (by.size === 0) return true;
   return [...by].every(([roleId, ids]) => ids.includes(s.cast[roleId]));
 }
+
+/** 그 날짜 회차 중 캐스팅 변경이 있는 회차가 있으면 true(달력 날짜 옆 빨간 ! 표시). 필터와 상관없이 그날 전체를 봐요. */
+export const dayHasChange = (idx: ShowIndex, dateKey: string): boolean =>
+  (idx.byDate.get(dateKey) ?? []).some((s) => !!s.changes && Object.keys(s.changes).length > 0);
 
 export function visibleOn(idx: ShowIndex, dateKey: string, sel: Set<string>, only: boolean): Session[] {
   const all = idx.byDate.get(dateKey) ?? [];

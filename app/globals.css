@@ -61,3 +61,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .jjk-sun { color: #F08C88; } :root:not([data-theme="light"]) .jjk-sat { color: #8DB2EA; } }
 :root[data-theme="dark"] .jjk-sun { color: #F08C88; }
 :root[data-theme="dark"] .jjk-sat { color: #8DB2EA; }
+/* 캐스팅 변경이 있는 날짜 옆 빨간 느낌표(공연 상세 달력형) */
+.jjk-change { color: #E11D2A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .jjk-change { color: #FF6B6B; } }
+:root[data-theme="dark"] .jjk-change { color: #FF6B6B; }

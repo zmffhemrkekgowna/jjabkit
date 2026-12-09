@@ -15,6 +15,11 @@ export interface Session {
   curtain: boolean;
   /** DB 열(is_time_sale)·백업 호환용. 화면에서는 쓰지 않고, 저장할 때 기존 값만 그대로 전달해요. */
   timesale: boolean;
+  /**
+   * 캐스팅 변경(DB 0021)이 덧씌워진 배역: roleId -> 변경 전 배우 이름. 사용자 화면에서만 붙어요(lib/db/castChanges.ts).
+   * 이때 cast[roleId]는 이미 바뀐 배우 id예요. 관리자 화면·저장에는 절대 쓰지 않아요.
+   */
+  changes?: Record<string, string>;
 }
 
 export interface Show {

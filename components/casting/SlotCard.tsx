@@ -8,6 +8,8 @@ export const CAST_SHOWN_WIDE = 6;
 
 interface Props {
   time: string; star?: boolean; all: string[];
+  /** 캐스팅 변경: all과 같은 순서로, 바뀐 배역이면 변경 전 배우 이름(~~변경 전~~→바뀐 배우로 보여요). 바뀐 배역은 3명 밖이어도 항상 보여요. */
+  from?: (string | undefined)[];
   /** hit: 고른 배우가 나오는 회차, dim: 고른 배우가 안 나오는 회차(흐리게) */
   state?: "normal" | "hit" | "dim";
   /** 공연별 스케줄 색(#rrggbb). 있으면 이 색을 부드러운 파스텔로 바꿔 카드 바탕에 쓰고, 글자는 같은 계열의 진한 색이에요(다크 모드는 저장된 색 그대로). 비어 있으면 기본 카드색이에요. */
@@ -17,8 +19,16 @@ interface Props {
   ariaLabel?: string;
 }
 
-export default function SlotCard({ time, star, all, state = "normal", color, as = "button", onClick, ariaLabel }: Props) {
-  const names = all.slice(0, CAST_SHOWN), more = all.length > names.length;
+export default function SlotCard({ time, star, all, from, state = "normal", color, as = "button", onClick, ariaLabel }: Props) {
+  const changed = (i: number) => !!from?.[i];
+  // 넓은 화면 범위(6명) + 그 밖이라도 바뀐 배역. 앞 3명 밖의 바뀌지 않은 배우는 넓은 화면에서만 보여요(순서는 그대로).
+  const list = all.map((_, i) => i).filter((i) => i < CAST_SHOWN_WIDE || changed(i));
+  const wideOnly = (i: number) => i >= CAST_SHOWN && !changed(i);
+  const hiddenNarrow = all.length - list.filter((i) => !wideOnly(i)).length, hiddenWide = all.length - list.length;
+  const name = (i: number) => changed(i)
+    ? <span key={i}><s className="opacity-60">{from![i]}</s>→<span className="font-bold">{all[i]}</span></span>
+    : <span key={i}>{all[i]}</span>;
+  const title = all.map((n, i) => (changed(i) ? `${from![i]}→${n}` : n)).join(" / ");
   const sc = color && state !== "hit" ? schedCard(color) : null;
   const tinted = !!sc;
   const style = sc?.style;
@@ -26,12 +36,11 @@ export default function SlotCard({ time, star, all, state = "normal", color, as 
   const body = (
     <>
       <span className="flex items-center gap-x-0.5 text-[11px] font-bold tabular-nums sm:gap-x-1 sm:text-xs">{time}{star && <Star size={10} aria-hidden />}</span>
-      <span className={`mt-0.5 block break-keep text-[9px] leading-[1.3] [overflow-wrap:anywhere] sm:text-[10px] ${tinted ? "" : "opacity-90"}`}>{names.join(", ")}
-        {more && <span className="hidden lg:inline">{all.slice(CAST_SHOWN, CAST_SHOWN_WIDE).map((n) => `, ${n}`).join("")}</span>}
-        {more && <span className={all.length > CAST_SHOWN_WIDE ? "" : "lg:hidden"}> …</span>}</span>
+      <span className={`mt-0.5 block break-keep text-[9px] leading-[1.3] [overflow-wrap:anywhere] sm:text-[10px] ${tinted ? "" : "opacity-90"}`}>{list.map((i, k) => <span key={i} className={wideOnly(i) ? "hidden lg:inline" : ""}>{k > 0 && ", "}{name(i)}</span>)}
+        {hiddenNarrow > 0 && <span className={hiddenWide > 0 ? "" : "lg:hidden"}> …</span>}</span>
     </>
   );
   return as === "button"
-    ? <button onClick={onClick} aria-label={ariaLabel} title={all.join(" / ")} style={style} className={cls}>{body}</button>
-    : <span title={all.join(" / ")} style={style} className={cls}>{body}</span>;
+    ? <button onClick={onClick} aria-label={ariaLabel} title={title} style={style} className={cls}>{body}</button>
+    : <span title={title} style={style} className={cls}>{body}</span>;
 }

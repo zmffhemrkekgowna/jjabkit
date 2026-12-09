@@ -60,7 +60,7 @@ export default function SessionSheet({ idx, date, focusId, sel, only, toggle, on
                   {ok && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-onbrand">{favMode ? "관심 배우 출연" : "선택 조건 일치"}</span>}
                 </div>
                 <ul className="grid gap-1">
-                  {castRows(idx, s).map(({ key, role, a }) => {
+                  {castRows(idx, s).map(({ key, role, a, from }) => {
                     const on = selC.has(a.id);
                     return (
                       <li key={key} className={`flex items-center rounded-xl pr-1 ${on ? "bg-brand text-onbrand" : "hover:bg-bg"}`}>
@@ -68,7 +68,7 @@ export default function SessionSheet({ idx, date, focusId, sel, only, toggle, on
                           className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 text-left">
                           <Avatar name={a.n} size={38} />
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-bold">{a.n}</span>
+                            <span className="block text-sm font-bold">{from && <><s className={`font-normal ${on ? "opacity-80" : "text-mute"}`}>{from}</s> → </>}{a.n}{from && <span className="sr-only"> (캐스팅 변경)</span>}</span>
                             {role && <span className={`block truncate text-xs ${on ? "opacity-80" : "text-mute"}`}>{role.name}</span>}
                           </span>
                           {!favMode && a.id && <span className={`shrink-0 text-xs ${on ? "" : "text-mute"}`}>{on ? "선택됨" : "+ 필터"}</span>}
