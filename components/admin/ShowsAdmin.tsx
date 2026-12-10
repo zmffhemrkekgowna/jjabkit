@@ -19,8 +19,11 @@ import SessionsEditor from "./SessionsEditor";
 import ShowEventsEditor from "./ShowEventsEditor";
 
 /** 공연 종류 탭. '종료'는 장르와 상관없는 독립 필터예요: 종료일이 지난 공연이면 뮤지컬·연극·콘서트 모두 나와요. */
-type KindFilter = "all" | "뮤지컬" | "연극" | "콘서트" | "ended";
-const KINDS: [KindFilter, string][] = [["all", "전체"], ["뮤지컬", "뮤지컬"], ["연극", "연극"], ["콘서트", "콘서트"], ["ended", "종료"]];
+/** 공연 목록 탭: 공연 상태로 나눠요(2026-12 사용자 요청 — 예전 전체·뮤지컬·연극·콘서트·종료 탭을 대체). 처음엔 '공연 중'. */
+type StatusFilter = "running" | "upcoming" | "ended";
+const STATUS_TABS: [StatusFilter, string][] = [["running", "공연 중"], ["upcoming", "개막 예정"], ["ended", "종료"]];
+/** 날짜를 아직 안 넣은 공연(새로 만든 공연 등, 상태 없음)은 '개막 예정' 탭에 같이 보여요. */
+const tabOf = (x: Show, today: string): StatusFilter => statusOf(x, today) ?? "upcoming";
 
 /** 업로드 현황 표시. 테두리 색만 써서 라이트·다크 모두 읽혀요. */
 const COV: Record<Exclude<Coverage, "unknown">, [string, string]> = {
@@ -52,7 +55,7 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
   const [aid, setAid] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState<KindFilter>("all");
+  const [tab, setTab] = useState<StatusFilter>("running");
   const [lack, setLack] = useState(false);
   const { run, msg, setMsg } = useAdminRun();
   const show = aid ? shows.find((s) => s.id === aid) : undefined; // 삭제 등으로 사라지면 자동으로 목록으로 돌아가요
@@ -64,13 +67,15 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
   const addShow = () => run(async (c) => { pick(await createShow(c)); }, "새 공연을 만들었어요. 아래에서 정보를 채워 주세요.");
 
   if (!show) {
-    // 검색어와 종류 탭(전체·뮤지컬·연극·콘서트·종료)은 함께 적용돼요. 종료는 종료일이 오늘보다 이전인 공연이에요(종료일이 오늘이면 아직 공연 중).
+    // 상태 탭(공연 중·개막 예정·종료). 검색어가 있으면 탭과 상관없이 모든 공연에서 찾아요(사용자 공연 목록과 같은 방식).
+    // 종료는 종료일이 오늘보다 이전인 공연이에요(종료일이 오늘이면 아직 공연 중).
     const needle = q.trim().toLowerCase();
-    const kindOk = (x: Show) => kind === "all" || (kind === "ended" ? statusOf(x, today) === "ended" : x.genre === kind);
-    const base = shows.filter((x) =>
-      kindOk(x) && (!needle || (x.title || "(제목 없음)").toLowerCase().includes(needle)));
-    const lackN = base.filter((x) => lacking(x, today)).length;
-    const shown = lack ? base.filter((x) => lacking(x, today)) : base;
+    const countOf = (t: StatusFilter) => shows.filter((x) => tabOf(x, today) === t).length;
+    const base = shows.filter((x) => (needle ? (x.title || "(제목 없음)").toLowerCase().includes(needle) : tabOf(x, today) === tab));
+    // '일정 덜 올린 공연만 보기'는 탭과 상관없이 덜 올린 공연 전체(공연 중 + 개막 예정)를 보여 줘요(검색어가 있으면 그 안에서).
+    const lackPool = shows.filter((x) => lacking(x, today) && (!needle || (x.title || "(제목 없음)").toLowerCase().includes(needle)));
+    const lackN = lackPool.length;
+    const shown = lack ? lackPool : base;
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -91,21 +96,24 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
             </div>
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1 overflow-x-auto">
-                <div className="inline-flex gap-0.5 whitespace-nowrap rounded-lg border border-line p-0.5" role="group" aria-label="공연 종류 필터">
-                  {KINDS.map(([v, label]) => (
-                    <button key={v} aria-pressed={kind === v} onClick={() => setKind(v)}
-                      className={`shrink-0 rounded-md px-3 py-1.5 text-sm ${kind === v ? "bg-ink text-bg" : "text-mute"}`}>{label}</button>
-                  ))}
+                <div className="inline-flex gap-0.5 whitespace-nowrap rounded-lg border border-line p-0.5" role="group" aria-label="공연 상태 필터">
+                  {STATUS_TABS.map(([v, label]) => {
+                    const on = !needle && !lack && tab === v;
+                    return (
+                      <button key={v} aria-pressed={on} onClick={() => { setTab(v); setQ(""); setLack(false); }}
+                        className={`shrink-0 rounded-md px-3 py-1.5 text-sm ${on ? "bg-ink text-bg" : "text-mute"}`}>{label} <span className="tabular-nums opacity-70">{countOf(v)}</span></button>
+                    );
+                  })}
                 </div>
               </div>
-              <span className="shrink-0 text-xs text-mute">{shown.length === shows.length ? `공연 ${shows.length}개` : `${shown.length} / ${shows.length}개`}</span>
+              <span className="shrink-0 text-xs text-mute">{needle || lack ? `${shown.length} / ${shows.length}개` : `공연 ${shows.length}개 중 ${shown.length}개`}</span>
             </div>
             <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm">
               <input type="checkbox" checked={lack} onChange={(e) => setLack(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
               일정 덜 올린 공연만 보기 <b className="text-[#D97706]">{lackN}</b>
             </label>
             {shown.length === 0 ? (
-              <p role="status" className="rounded-xl border border-dashed border-line py-10 text-center text-sm text-mute">{lack ? "일정을 덜 올린 공연이 없어요." : "검색 결과가 없습니다."}</p>
+              <p role="status" className="rounded-xl border border-dashed border-line py-10 text-center text-sm text-mute">{lack ? "일정을 덜 올린 공연이 없어요." : needle ? "검색 결과가 없습니다." : `${STATUS_TABS.find(([v]) => v === tab)?.[1]} 공연이 없어요.`}</p>
             ) : (
               <ul aria-label="공연 목록" className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
                 {shown.map((x) => (
