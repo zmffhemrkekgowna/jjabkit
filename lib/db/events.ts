@@ -27,8 +27,9 @@ const toColumns = (e: EventInput, withColor: boolean, withScope = false) => ({
 });
 
 /** 시작하는 날 순서(같으면 먼저 만든 것부터). */
-export async function fetchEvents(db: SupabaseClient, limit = 500): Promise<EventItem[]> {
-  const q = (cols: string) => db.from("events").select(cols).order("created_at", { ascending: true }).limit(limit);
+/** showId를 주면 그 공연 이벤트만 읽어요(공연 상세). 자동 색은 공연별로 정해서 전체를 읽을 때와 같아요. */
+export async function fetchEvents(db: SupabaseClient, limit = 500, showId?: string): Promise<EventItem[]> {
+  const q = (cols: string) => { const b = db.from("events").select(cols); return (showId ? b.eq("show_id", showId) : b).order("created_at", { ascending: true }).limit(limit); };
   let { data, error } = await q(SELECT);
   // 0011(scope 칸)·0006(color 칸)을 아직 안 돌렸으면 있는 칸만으로 다시 불러와요. 이벤트가 통째로 사라지면 안 돼요.
   if (error && /scope|session_keys/i.test(error.message) && !isMissingRelation(error, "events")) ({ data, error } = await q(SELECT_COLOR));
@@ -39,8 +40,8 @@ export async function fetchEvents(db: SupabaseClient, limit = 500): Promise<Even
 }
 
 /** 이벤트 표가 아직 없는 DB(0004 전)는 빈 목록이에요. 그 밖의 조회 실패는 숨기지 않고 오류로 올려요(화면의 '다시 시도'가 떠요). */
-export async function fetchEventsSafe(db: SupabaseClient): Promise<EventItem[]> {
-  try { return await fetchEvents(db); } catch (e) { if (e instanceof DbError && e.missing) return []; throw e; }
+export async function fetchEventsSafe(db: SupabaseClient, showId?: string): Promise<EventItem[]> {
+  try { return await fetchEvents(db, 500, showId); } catch (e) { if (e instanceof DbError && e.missing) return []; throw e; }
 }
 
 async function run<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {

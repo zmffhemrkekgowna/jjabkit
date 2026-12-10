@@ -15,13 +15,16 @@ import { eventsForSession } from "@/lib/eventScope";
 import { NO_CAST, castNames, groupByDate, groupByTime, shiftDate, validDate } from "@/lib/today";
 import { schedCard } from "@/lib/color";
 import { showColor } from "@/lib/mySchedule";
-import UserDataSync from "./UserDataSync";
 import HomeTabs from "./HomeTabs";
 import AdSenseBanner from "./ads/AdSenseBanner";
 import { ADSENSE_SLOT_LIST } from "@/lib/ads";
 
 /** 오늘 탭: 고른 날짜(기본은 오늘)에 열리는 공연을 회차별 캐스트와 함께 보여 줘요. */
-export default function TodayView({ shows, events = [], serverToday }: { shows: Show[]; events?: EventItem[]; serverToday: string }) {
+/**
+ * since: 이 날짜보다 앞 회차는 서버가 빼고 보내요(오늘 기준 7일 전까지만, Vercel CPU 절감 2026-12).
+ * 그래서 관심 공연·내 일정 이어 붙이기(UserDataSync)는 여기서 하지 않아요 — 빠진 옛 회차를 '없어진 회차'로 오해해 정리하면 안 돼서요(홈·마이페이지에서 해요).
+ */
+export default function TodayView({ shows, events = [], serverToday, since }: { shows: Show[]; events?: EventItem[]; serverToday: string; since?: string }) {
   // 날짜의 기준은 주소(?d=)예요. 그래서 새로고침·공유·뒤로/앞으로 가기가 모두 같은 날짜를 보여 줘요.
   const q = useSearchParams().get("d");
   const picked = validDate(q) ? q : null;
@@ -45,14 +48,13 @@ export default function TodayView({ shows, events = [], serverToday }: { shows: 
 
   return (
     <div className="mx-auto max-w-3xl pb-10 lg:max-w-5xl">
-      <UserDataSync shows={shows} />
       <header className="sticky top-11 z-30 border-b border-line bg-page">
         <HomeTabs active="today" />
         <div className="px-4 py-3">
         <h1 className="font-serif text-xl font-bold">{date === today ? "오늘의 공연" : "공연 일정"}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="날짜 선택">
-          <button onClick={() => pick(shiftDate(date, -1))} aria-label="전날" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line hover:border-brand"><ChevronLeft size={16} aria-hidden /></button>
-          <input type="date" value={date} onChange={(e) => pick(e.target.value)} aria-label="날짜" className="h-11 rounded-lg border border-line bg-card px-3 text-sm" />
+          <button onClick={() => pick(shiftDate(date, -1))} disabled={!!since && date <= since} aria-label="전날" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line hover:border-brand disabled:opacity-30"><ChevronLeft size={16} aria-hidden /></button>
+          <input type="date" value={date} min={since} onChange={(e) => pick(e.target.value)} aria-label="날짜" className="h-11 rounded-lg border border-line bg-card px-3 text-sm" />
           <button onClick={() => pick(shiftDate(date, 1))} aria-label="다음날" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line hover:border-brand"><ChevronRight size={16} aria-hidden /></button>
           {date !== today && <button onClick={() => pick(today)} className="inline-flex h-11 items-center rounded-lg border border-brand px-3 text-sm font-bold text-brand">오늘로</button>}
         </div>
@@ -108,7 +110,7 @@ export default function TodayView({ shows, events = [], serverToday }: { shows: 
           </div>
         ) : (
           <div className="rounded-2xl border border-line bg-card p-8 text-center">
-            <p className="text-sm text-mute">{shows.length === 0 ? "아직 등록된 공연이 없어요." : "이 날은 열리는 공연이 없어요. 다른 날짜를 골라 보세요."}</p>
+            <p className="text-sm text-mute">{since && date < since ? `지난 공연은 ${Number(since.slice(5, 7))}월 ${Number(since.slice(8))}일(오늘 기준 일주일 전)부터 볼 수 있어요. 지난 캐스팅은 각 공연 페이지에서 볼 수 있어요.` : shows.length === 0 ? "아직 등록된 공연이 없어요." : "이 날은 열리는 공연이 없어요. 다른 날짜를 골라 보세요."}</p>
           </div>
         )}
         <div className="pt-6"><AdSenseBanner slot={ADSENSE_SLOT_LIST} label="오늘 탭 하단 광고" /></div>

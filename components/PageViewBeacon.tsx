@@ -8,7 +8,7 @@ import { todayKST } from "@/lib/period";
 
 /**
  * 익명 페이지뷰 신호. 화면이 바뀔 때 페이지 유형(+공연 ID)만 Supabase에 바로 기록해요.
- * Vercel 서버(/api/pv)를 거치지 않아서 방문할 때마다 Vercel CPU를 쓰지 않아요.
+ * Vercel 서버를 거치지 않아서(예전 /api/pv 주소는 2026-12 삭제) 방문할 때마다 Vercel CPU를 쓰지 않아요.
  * 봇 걸러내기는 브라우저에서 하고, 관리자 접속은 예전처럼 DB 함수(record_pageview의 is_admin())가 걸러요.
  * 쿠키·기기 식별값을 만들거나 읽지 않고, 실패해도 조용히 넘어가요.
  * 월별 순방문자(0022): 이 브라우저가 이번 달(한국 시간) 처음이면 record_visit()을 한 번 부르고,
