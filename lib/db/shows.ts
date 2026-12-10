@@ -15,6 +15,11 @@ const SELECT_BASE = `
 const SELECT = SELECT_BASE.replace("poster_palette,", "poster_palette, schedule_color,");
 /** schedule_updated_at(일정 수정일) 칸은 0020을 실행해야 생겨요. 없으면 그 칸만 빼고 다시 읽어요(배지·관리자 날짜만 비어 보여요). */
 const SELECT_FULL = SELECT.replace("created_at,", "created_at, schedule_updated_at,");
+/**
+ * 가벼운 조회: 회차별 캐스팅(session_cast)을 빼요. 캐스팅이 DB에서 읽는 양의 약 80%라(2026-12 기준 19,165줄, 약 3MB),
+ * 회차 캐스팅을 안 쓰는 화면(홈·백업)은 이걸 써요. 결과의 session.cast는 빈 객체예요.
+ */
+const lite = (cols: string) => cols.replace(/,\s*session_cast \( role_id, cast_member_id \)/, "");
 
 interface ShowRow {
   id: string; title: string; genre: Genre;
@@ -28,7 +33,7 @@ interface ShowRow {
   }[];
   sessions: {
     id: string; starts_on: string; starts_at: string; is_curtain_call: boolean; is_time_sale: boolean;
-    session_cast: { role_id: string; cast_member_id: string | null }[];
+    session_cast?: { role_id: string; cast_member_id: string | null }[]; // 가벼운 조회(lite)에서는 없어요
   }[];
 }
 
@@ -66,7 +71,7 @@ function toShow(r: ShowRow): Show {
       time: s.starts_at.slice(0, 5), // 'HH:MM:SS' -> 'HH:MM'
       curtain: s.is_curtain_call,
       timesale: s.is_time_sale,
-      cast: Object.fromEntries(s.session_cast.map((c) => [c.role_id, c.cast_member_id ?? ""])),
+      cast: Object.fromEntries((s.session_cast ?? []).map((c) => [c.role_id, c.cast_member_id ?? ""])),
     })),
   };
 }
@@ -82,7 +87,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 function isShowRow(v: unknown): v is ShowRow {
   if (!isObj(v) || typeof v.id !== "string" || typeof v.title !== "string" || !Array.isArray(v.roles) || !Array.isArray(v.sessions)) return false;
   return v.roles.every((r) => isObj(r) && typeof r.id === "string" && Array.isArray(r.cast_members))
-    && v.sessions.every((s) => isObj(s) && typeof s.id === "string" && typeof s.starts_on === "string" && typeof s.starts_at === "string" && Array.isArray(s.session_cast));
+    && v.sessions.every((s) => isObj(s) && typeof s.id === "string" && typeof s.starts_on === "string" && typeof s.starts_at === "string" && (s.session_cast === undefined || Array.isArray(s.session_cast)));
 }
 function asShowRows(data: unknown): ShowRow[] {
   if (!Array.isArray(data) || !data.every(isShowRow)) throw new DbError("공연", { code: "SHAPE", message: "unexpected response shape" });
@@ -90,17 +95,24 @@ function asShowRows(data: unknown): ShowRow[] {
 }
 
 /* ---------- 조회 (사용자 화면) ---------- */
-async function select<T>(build: (cols: string) => PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
+async function select<T>(build: (cols: string) => PromiseLike<{ data: T; error: { message: string } | null }>, light = false): Promise<T> {
   // 새 칸이 아직 없는 DB(0020·0009 미실행)에서도 공연이 보이도록, 칸이 없다는 오류면 한 단계씩 빼고 다시 읽어요.
-  let r = await build(SELECT_FULL);
-  if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(SELECT);
-  if (r.error && /schedule_color/i.test(r.error.message)) return run(build(SELECT_BASE));
+  const c = (cols: string) => (light ? lite(cols) : cols);
+  let r = await build(c(SELECT_FULL));
+  if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(c(SELECT));
+  if (r.error && /schedule_color/i.test(r.error.message)) return run(build(c(SELECT_BASE)));
   if (r.error) throw new Error(r.error.message);
   return r.data;
 }
 
 export async function fetchShows(db: SupabaseClient): Promise<Show[]> {
   const rows = await select((c) => db.from("shows").select(c).order("start_date", { ascending: true }));
+  return asShowRows(rows).map(toShow);
+}
+
+/** 회차별 캐스팅 없이 가볍게(홈·백업용). 공연 정보·배역·배우 이름·회차 id/날짜/시간/커튼콜은 그대로 있어요. */
+export async function fetchShowsLite(db: SupabaseClient): Promise<Show[]> {
+  const rows = await select((c) => db.from("shows").select(c).order("start_date", { ascending: true }), true);
   return asShowRows(rows).map(toShow);
 }
 
