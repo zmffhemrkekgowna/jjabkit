@@ -92,7 +92,8 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
     setBusy(true);
     const v = { session_id: session.id, role_id: role.id, from_member_id: fromId || null, from_name: fromName, to_member_id: toId, to_name: toName };
     const ok = await run((d) => (editId ? updateCastChange(d, editId, v) : addCastChange(d, v)),
-      `${dayLabel(session.date)} ${session.time} ${role.name}: ${fromName} → ${toName} ${editId ? "수정했어요" : "등록했어요"}.`);
+      `${dayLabel(session.date)} ${session.time} ${role.name}: ${fromName} → ${toName} ${editId ? "수정했어요" : "등록했어요"}.`,
+      undefined, { shows: [showId] }); // 그 공연 상세 + 공연 목록 화면만 새로 만들어요
     if (ok) { setToId(""); setRoleId(""); setEditId(null); }
     setBusy(false); await load();
   };
@@ -109,8 +110,9 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
     if (busy || !window.confirm(`이 캐스팅 변경을 삭제할까요?\n${label}\n삭제하면 달력에서도 변경 표시가 사라지고 원래 캐스팅으로 보여요.`)) return;
     setBusy(true);
     let removed: CastChange | null = null;
+    const sid = sessionMap.get(c.session_id)?.show.id;
     await run(async (d) => { removed = await deleteCastChange(d, c.id); }, "캐스팅 변경을 삭제했어요.",
-      async () => { if (removed) { await restoreCastChange(db, removed); await load(); } });
+      async () => { if (removed) { await restoreCastChange(db, removed); await load(); } }, sid ? { shows: [sid] } : "all");
     if (editId === c.id) reset();
     setBusy(false); await load();
   };

@@ -57,7 +57,9 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<StatusFilter>("running");
   const [lack, setLack] = useState(false);
-  const { run, msg, setMsg } = useAdminRun();
+  // 사용자 화면 갱신 범위: 공연을 열어 둔 상태의 저장(정보·배역·회차·이벤트·삭제)은 그 공연 상세 + 공연 목록 화면만,
+  // 목록에서 새 공연 만들기 등은 전체(lib/publicRefresh.ts). Vercel CPU 절감.
+  const { run, msg, setMsg } = useAdminRun(() => (aid ? { shows: [aid] } : "all"));
   const show = aid ? shows.find((s) => s.id === aid) : undefined; // 삭제 등으로 사라지면 자동으로 목록으로 돌아가요
   const evOf = (id: string) => events.filter((e) => e.showId === id);
   const go = (id: string | null) => { setAid(id); setMsg(""); setAsk(false); if (typeof window !== "undefined") window.scrollTo(0, 0); };
