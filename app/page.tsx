@@ -1,5 +1,5 @@
 import ShowList from "@/components/ShowList";
-import { fetchShows } from "@/lib/db/shows";
+import { fetchShowsLite } from "@/lib/db/shows";
 import { readPublic } from "@/lib/supabase/public";
 import { showsForList } from "@/lib/listData";
 
@@ -8,5 +8,5 @@ export const revalidate = 86400;
 
 export default async function HomePage() {
   // 홈에서 쓰지 않는 회차별 캐스트는 빼고 보내요(페이지 크기·휴대폰 첫 화면 속도). lib/listData.ts 참고
-  return <ShowList shows={showsForList(await readPublic(fetchShows, []))} />;
+  return <ShowList shows={showsForList(await readPublic(fetchShowsLite, []))} />;
 }
