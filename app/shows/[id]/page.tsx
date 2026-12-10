@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ShowPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const [show, events] = await Promise.all([getShow(id), readPublic(fetchEventsSafe, [])]);
+  const [show, events] = await Promise.all([getShow(id), readPublic((db) => fetchEventsSafe(db, id), [])]); // 이 공연 이벤트만 읽어요
   if (!show) notFound();
   // 이 공연에 연결된 이벤트만, 시작하는 날 순서로
   const mine = events.filter((e) => e.showId === id && usableEvent(e)).sort((a, b) => (a.startsOn || "").localeCompare(b.startsOn || "") || a.createdAt.localeCompare(b.createdAt));

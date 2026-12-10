@@ -187,14 +187,19 @@ export default function ImportAdmin({ shows, events = [] }: { shows: Show[]; eve
     setConfirming(false);
     setBusy(true);
     let res: ImportResult | null = null;
+    // 사용자 화면 갱신 범위: 이미 있던 공연 중 이번에 회차·이벤트·포스터·색을 넣은 공연 상세 + 공연 목록 화면만(새 공연 상세는 아직 캐시가 없어요).
+    const touched = new Set<string>();
+    if (rpcReady) { payload.shows.forEach((x) => { if (x.show_id) touched.add(x.show_id); }); payload.events.forEach((x) => { if (x.show_id) touched.add(x.show_id); }); }
+    artItems.forEach((x) => { if (x.showId) touched.add(x.showId); });
+    const importScope = { shows: [...touched] };
     const ok = !rpcReady ? true : await run(async (d) => {
       const fileName = meta && evMeta && evMeta.sheet === "붙여넣기" ? `${meta.name} + 이벤트` : (meta?.name ?? evMeta?.name ?? "");
       res = await runImport(d, payload, { fileName, fileHash, totalRows: (c?.total ?? 0) + (ec?.total ?? 0), errorRows: totalErrors, updateCast, linkEventTitle: linkEvent && analysis ? linkTitle.trim() : "" });
-    }, (() => "일괄 등록을 마쳤어요."));
+    }, (() => "일괄 등록을 마쳤어요."), undefined, importScope);
     // 회차·이벤트 등록이 성공한 뒤에 포스터·색을 저장해요. 등록할 회차가 없어도 포스터·색만 따로 저장할 수 있어요.
     let artReport: ArtReport[] = [];
     if (ok && artItems.length) {
-      await run(async (d) => { artReport = await applyArt(d, artItems); }, () => (artReport.some((x) => x.poster === "failed" || x.color === "failed") ? "" : "포스터·색상을 저장했어요."));
+      await run(async (d) => { artReport = await applyArt(d, artItems); }, () => (artReport.some((x) => x.poster === "failed" || x.color === "failed") ? "" : "포스터·색상을 저장했어요."), undefined, importScope);
     }
     setBusy(false);
     if (ok && (res || artItems.length)) {
@@ -445,7 +450,7 @@ function QuickArt({ shows }: { shows: Show[] }) {
     if (!show || !changed || busy) return;
     setBusy(true);
     let rep: ArtReport[] = [];
-    const ok = await run(async (d) => { rep = await applyArt(d, [{ title: show.title, showId: show.id, draft }]); }, () => (rep.some((x) => x.poster === "failed" || x.color === "failed") ? "" : "포스터·색상을 저장했어요."));
+    const ok = await run(async (d) => { rep = await applyArt(d, [{ title: show.title, showId: show.id, draft }]); }, () => (rep.some((x) => x.poster === "failed" || x.color === "failed") ? "" : "포스터·색상을 저장했어요."), undefined, { shows: [show.id] });
     if (ok) {
       const bad = rep.find((x) => x.poster === "failed" || x.color === "failed");
       if (bad) setMsg(bad.error || "일부 저장에 실패했어요.");

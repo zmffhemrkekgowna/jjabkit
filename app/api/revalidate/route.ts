@@ -12,7 +12,8 @@ const MAX_SHOWS = 30; // 이보다 많으면 그냥 전체를 새로 만들어�
 
 /**
  * 관리자가 저장한 뒤 부르는 주소예요. 캐시해 둔 사용자 화면을 새로 만들게 해요(즉시 반영).
- * 본문 { shows: [공연 id…] } → 그 공연 상세 + 공연 목록 화면만. { all: true }·본문 없음·이상한 값 → 사용자 화면 전체(예전과 같음).
+ * 본문 { shows: [공연 id…] } → 그 공연 상세 + 공연 목록 화면만({ shows: [] }면 공연 목록 화면만).
+ * { all: true }·본문 없음·shows가 배열이 아님·30개 초과 → 사용자 화면 전체(예전과 같음).
  * 관리자(DB의 is_admin())만 실행할 수 있어요. 그 밖의 요청은 아무것도 하지 않아요.
  */
 export async function POST(req: NextRequest) {
@@ -25,8 +26,9 @@ export async function POST(req: NextRequest) {
     const { data: isAdmin } = await db.rpc("is_admin");
     if (isAdmin !== true) return done(403);
     const body = (await req.json().catch(() => null)) as { all?: unknown; shows?: unknown } | null;
-    const ids = Array.isArray(body?.shows) ? [...new Set(body.shows.filter((x): x is string => typeof x === "string" && UUID.test(x)))] : [];
-    if (body?.all === true || ids.length === 0 || ids.length > MAX_SHOWS) {
+    const listed = Array.isArray(body?.shows);
+    const ids = listed ? [...new Set((body!.shows as unknown[]).filter((x): x is string => typeof x === "string" && UUID.test(x)))] : [];
+    if (body?.all === true || !listed || ids.length > MAX_SHOWS) {
       revalidatePath("/", "layout"); // 첫 화면·오늘공연·공연 상세 전부·마이페이지·안내 등 사용자 화면 전체
     } else {
       LIST_PAGES.forEach((p) => revalidatePath(p));
