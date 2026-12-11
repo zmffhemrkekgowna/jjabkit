@@ -6,7 +6,7 @@ import type { Notice } from "@/types/notice";
 import type { EventItem } from "@/types/event";
 import type { Popup } from "@/types/popup";
 import type { CustomPage, PageSlug, SitePage } from "@/types/page";
-import type { Tab } from "@/lib/adminTabs";
+import { TAB_IDS, type Tab } from "@/lib/adminTabs";
 import { createClient } from "@/lib/supabase/client";
 import { fetchShows, fetchShowsLite } from "@/lib/db/shows";
 import { fetchNoticesSafe } from "@/lib/db/notices";
@@ -42,7 +42,14 @@ async function loadRest(db: Db): Promise<Rest> {
  * 캐스팅 포함 전체(fetchShows)는 같은 때 따로 받아 오면 바꿔 끼워요. 캐스팅이 필요한 곳은 castReady를 기다려요(CastGate).
  * 저장 후 다시 읽기(reload)는 예전처럼 전체를 받아요 — 화면은 그동안 그대로 보여요.
  */
-export default function AdminData({ initialTab }: { initialTab: Tab }) {
+/** 주소의 ?tab= 을 브라우저에서 읽어요(예: 마이페이지의 '관리자 백업 화면으로' = ?tab=backup). 없거나 모르는 값이면 엑셀 붙여넣기. */
+function tabFromUrl(): Tab {
+  if (typeof window === "undefined") return "import";
+  const t = new URLSearchParams(window.location.search).get("tab");
+  return TAB_IDS.find((x) => x === t) ?? "import";
+}
+
+export default function AdminData({ initialTab }: { initialTab?: Tab }) {
   const [data, setData] = useState<AdminDataState | null>(null);
   const [error, setError] = useState("");
   const [castReady, setCastReady] = useState(false);
@@ -106,7 +113,7 @@ export default function AdminData({ initialTab }: { initialTab: Tab }) {
   return (
     <AdminReloadContext.Provider value={reload}>
       <AdminCastContext.Provider value={cast}>
-        <AdminPanel {...data} initialTab={initialTab} />
+        <AdminPanel {...data} initialTab={initialTab ?? tabFromUrl()} />
       </AdminCastContext.Provider>
     </AdminReloadContext.Provider>
   );

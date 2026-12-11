@@ -1,13 +1,10 @@
 import AdminData from "@/components/admin/AdminData";
-import { TAB_IDS } from "@/lib/adminTabs";
-
-export const dynamic = "force-dynamic";
 
 /**
- * 관리자 화면. 로그인·관리자 확인은 layout(서버)이 하고, 데이터는 브라우저가 직접 불러와요(AdminData).
- * 서버는 데이터를 읽지 않아서 Vercel CPU를 거의 쓰지 않아요.
+ * 관리자 화면. 미리 만들어 둔 껍데기 페이지예요(데이터 없음).
+ * 잠금은 middleware.ts(요청마다 관리자 확인) + DB RLS가 맡고, 데이터는 브라우저가 직접 불러와요(AdminData).
+ * 처음 열 탭(?tab=)은 서버가 아니라 브라우저가 주소에서 읽어요 — 그래야 페이지를 미리 만들 수 있어요.
  */
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  return <AdminData initialTab={TAB_IDS.find((t) => t === tab) ?? "import"} />;
+export default function AdminPage() {
+  return <AdminData />;
 }
