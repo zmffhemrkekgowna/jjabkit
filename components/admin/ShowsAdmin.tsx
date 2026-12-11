@@ -9,6 +9,8 @@ import { coverageOf, kstDate, md, type Coverage } from "@/lib/fresh";
 import { useTodayKST } from "@/lib/useToday";
 import { StatusTag } from "../ui/Tags";
 import type { EventItem } from "@/types/event";
+import { CastWait } from "./CastGate";
+import { useAdminCast } from "./reload";
 import { createShow, deleteShowBundle, restoreNote, restoreShowBundle, type ShowBundle } from "@/lib/db/shows";
 import { confirmDiscard } from "./dirty";
 import { btn, ghost, inp, useAdminRun } from "./shared";
@@ -52,6 +54,7 @@ const lacking = (x: Show, today: string) => { const st = coverageOf(x).state; re
 export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport }: { shows: Show[]; events: EventItem[]; onWriteNotice: (show: Show) => void; onOpenImport?: () => void }) {
   // aid가 없으면 공연 목록, 있으면 그 공연의 상세 관리 화면이에요.
   const today = useTodayKST();
+  const castReady = useAdminCast().ready;
   const [aid, setAid] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
   const [q, setQ] = useState("");
@@ -138,6 +141,17 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
       </div>
     );
   }
+
+  // 공연 편집(회차·캐스팅·삭제 되돌리기)은 회차별 캐스팅이 있어야 해서, 다 받을 때까지 기다려요(목록은 가벼운 데이터로 충분).
+  if (!castReady) return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={() => pick(null)} className={ghost}><ArrowLeft size={14} aria-hidden />공연 목록</button>
+        <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{show.title || "(제목 없음)"}</h2>
+      </div>
+      <CastWait />
+    </div>
+  );
 
   return (
     <div className="space-y-4">
