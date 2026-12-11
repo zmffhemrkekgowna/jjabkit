@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  return <AdminData initialTab={TAB_IDS.find((t) => t === tab) ?? "shows"} />;
+  return <AdminData initialTab={TAB_IDS.find((t) => t === tab) ?? "import"} />;
 }

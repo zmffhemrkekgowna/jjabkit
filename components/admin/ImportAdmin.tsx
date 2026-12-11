@@ -9,6 +9,8 @@ import { EVENT_FIELD_LABEL, FIELD_LABEL, analyze, analyzeEvents, buildPayload, p
 import { isHex6 } from "@/lib/color";
 import { fetchImportLogs, runImport, type ImportLog, type ImportResult } from "@/lib/db/scheduleImport";
 import { downloadBlob, safeName } from "@/lib/download";
+import { CastWait } from "./CastGate";
+import { useAdminCast } from "./reload";
 import { Sec, btn, ghost, inp, useAdminRun, friendly } from "./shared";
 import ImportArt from "./ImportArt";
 import { applyArt, artChanges, type ArtDraft, type ArtReport } from "@/lib/db/importArt";
@@ -36,6 +38,7 @@ const fmtAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d
 /** 엑셀에서 복사한 일정(회차·캐스팅)과 이벤트를 한 번에 등록해요. 붙여넣으면 먼저 미리보기만 보여 주고, '일괄 등록'을 눌러야 DB에 반영돼요. 이벤트만 따로 등록할 수도 있어요. */
 export default function ImportAdmin({ shows, events = [] }: { shows: Show[]; events?: EventItem[] }) {
   const { db, run, msg, setMsg } = useAdminRun();
+  const castReady = useAdminCast().ready;
   const fileRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [meta, setMeta] = useState<{ name: string; hash: string; sheet: string } | null>(null);
@@ -180,7 +183,10 @@ export default function ImportAdmin({ shows, events = [] }: { shows: Show[]; eve
   // 포스터·색을 예약한 공연만 모아요(예약이 없는 공연은 기존 포스터·색을 그대로 둬요).
   const artItems = (analysis?.groups ?? []).filter((g) => artChanges(art[g.key])).map((g) => ({ title: g.title, showId: g.mode === "existing" ? g.existingId : null, draft: art[g.key] }));
   const rpcReady = !!payload && (payload.shows.length > 0 || payload.events.length > 0) && !needUpdate;
-  const canRegister = !!payload && (rpcReady || artItems.length > 0) && !errorBlock && !busy;
+  // 이미 있는 회차가 있으면 기존 캐스팅과 비교한 안내가 필요해서, 회차별 캐스팅을 다 받을 때까지 등록을 잠깐 막아요.
+  // (실제 등록은 DB 함수가 기존 캐스팅을 직접 확인하므로 결과는 같지만, 미리보기 안내가 틀리지 않게 해요.)
+  const castWait = !castReady && (c?.existingRows ?? 0) > 0;
+  const canRegister = !!payload && (rpcReady || artItems.length > 0) && !errorBlock && !busy && !castWait;
 
   const register = async () => {
     if (!payload || !(meta || evMeta) || !canRegister) return;
@@ -296,6 +302,7 @@ export default function ImportAdmin({ shows, events = [] }: { shows: Show[]; eve
               <div key={k} className="rounded-lg border border-line p-2"><div className="text-[11px] text-mute">{k}</div><div className={`text-lg font-bold ${cls}`}>{v}</div></div>
             ))}
           </div>
+          {castWait && <div data-testid="import-cast-wait" className="mt-2 rounded-lg border border-line bg-hit px-3 py-2 text-xs text-brand">이미 등록된 회차가 있어서 기존 캐스팅을 확인하는 중이에요. 확인이 끝나면 아래 안내가 정확해지고 등록 버튼이 켜져요.<CastWait /></div>}
           <p className="mt-1 text-xs text-mute">전체 {c.total}행{c.dups ? ` · 파일 내 중복 ${c.dups}행` : ""}{c.excluded ? ` · 제외 ${c.excluded}행` : ""}</p>
 
           <div className="mt-3 space-y-2 rounded-lg border border-line p-3 text-sm">
