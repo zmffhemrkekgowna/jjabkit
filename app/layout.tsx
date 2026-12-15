@@ -13,9 +13,10 @@ import { fetchNoticesSafe } from "@/lib/db/notices";
 import { fetchPopupsSafe } from "@/lib/db/popups";
 import { phaseOf } from "@/lib/period";
 import { createPublicClient } from "@/lib/supabase/public";
-import { siteUrl } from "@/lib/site";
+import { publicOrigin } from "@/lib/site";
 
-export const metadata: Metadata = { metadataBase: siteUrl(), title: "JJabKit - 짭킷", description: "뮤지컬·연극·콘서트 캐스팅 스케줄", openGraph: { title: "JJabKit - 짭킷", description: "뮤지컬·연극 캐스팅 스케줄", siteName: "JJabKit", type: "website" } };
+// 표준 주소(canonical)·미리보기 주소의 기준. vercel.app으로 들어와도 jjabkit.kr을 가리켜요
+export const metadata: Metadata = { metadataBase: new URL(publicOrigin()), title: "JJabKit - 짭킷", description: "뮤지컬·연극·콘서트 캐스팅 스케줄", openGraph: { title: "JJabKit - 짭킷", description: "뮤지컬·연극 캐스팅 스케줄", siteName: "JJabKit", type: "website" } };
 
 /** 소식·팝업은 보조 정보라서 조회가 실패해도 사이트 전체를 막지 않아요. 대신 서버 로그에 남겨요(DbError가 이미 남겨요). */
 const softFail = <T,>(fallback: T) => (e: unknown) => { console.error("[layout] 보조 데이터 조회 실패:", e instanceof Error ? e.message : e); return fallback; };
