@@ -19,7 +19,7 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const page = await load(slug).catch(() => null);
-  return page ? { title: `${page.title} - JJabKit` } : {};
+  return page ? { title: `${page.title} - JJabKit`, alternates: { canonical: `/guide/${slug}` } } : {};
 }
 
 /** 관리자가 추가한 안내 페이지. 삭제됐거나 주소가 틀리면 '찾을 수 없어요'가 나와요. */

@@ -19,10 +19,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** 같은 요청 안에서 공연을 한 번만 불러와요(화면과 링크 미리보기가 함께 써요). */
 const getShow = cache(async (id: string) => readPublic((db) => fetchShowWithChanges(db, id), null));
 
+// 표준 주소: ?d=&s= 회차 링크로 들어와도 /shows/공연id 로 모아요
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   if (!UUID.test(id)) return {};
-  try { const show = await getShow(id); return show ? showMetadata(show) : {}; } catch { return {}; } // 실패해도 화면은 떠야 해요
+  try { const show = await getShow(id); return show ? { ...showMetadata(show), alternates: { canonical: `/shows/${id}` } } : {}; } catch { return {}; } // 실패해도 화면은 떠야 해요
 }
 
 /**

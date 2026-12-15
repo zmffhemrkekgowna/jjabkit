@@ -6,6 +6,7 @@ import { PAGE_DEFAULTS } from "@/lib/pageDefaults";
 
 export const metadata: Metadata = {
   title: `${PAGE_DEFAULTS.about.title} - JJabKit`,
+  alternates: { canonical: "/about" },
   description: "JJabKit(짭킷)은 뮤지컬·연극·콘서트의 회차별 캐스팅을 달력으로 확인하고, 관심 배우 일정과 관극 기록·통계를 관리하는 공연 팬 서비스예요.",
 };
 
