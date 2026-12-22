@@ -7,6 +7,7 @@ import { fetchEventsSafe } from "@/lib/db/events";
 import { readPublic } from "@/lib/supabase/public";
 import { showMetadata } from "@/lib/shareMeta";
 import { usableEvent } from "@/lib/eventScope";
+import { todayKST } from "@/lib/period";
 
 // 공연별로 처음 열릴 때 만들어 두고 재사용해요. 관리자가 저장하면 바로 새로 만들어요(/api/revalidate). lib/cachePolicy.ts 참고
 export const revalidate = 86400;
@@ -37,5 +38,5 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
   if (!show) notFound();
   // 이 공연에 연결된 이벤트만, 시작하는 날 순서로
   const mine = events.filter((e) => e.showId === id && usableEvent(e)).sort((a, b) => (a.startsOn || "").localeCompare(b.startsOn || "") || a.createdAt.localeCompare(b.createdAt));
-  return <ShowDetail show={show} events={mine} />;
+  return <ShowDetail show={show} events={mine} serverToday={todayKST()} />;
 }

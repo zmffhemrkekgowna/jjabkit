@@ -7,6 +7,7 @@ import type { Show } from "@/types/show";
 import type { EventItem } from "@/types/event";
 import { buildIndex, period } from "@/lib/casting";
 import Poster from "./ui/Poster";
+import ShowUpdated from "./ShowUpdated";
 import { StatusTag } from "./ui/Tags";
 import { FavShowButton } from "./ui/HeartButton";
 import CastingScheduler from "./casting/CastingScheduler";
@@ -20,7 +21,7 @@ import { isClosingSoon, statusOf } from "@/lib/status";
 import { useTodayKST } from "@/lib/useToday";
 import { validDate } from "@/lib/today";
 
-export default function ShowDetail({ show, events = [], initialOpen = null }: { show: Show; events?: EventItem[]; initialOpen?: { date: string; sid?: string } | null }) {
+export default function ShowDetail({ show, events = [], serverToday, initialOpen = null }: { show: Show; events?: EventItem[]; serverToday: string; initialOpen?: { date: string; sid?: string } | null }) {
   const idx = useMemo(() => buildIndex(show), [show]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [only, setOnly] = useState(false);
@@ -68,6 +69,7 @@ export default function ShowDetail({ show, events = [], initialOpen = null }: { 
             {(show.age || show.run) && (
               <li className="flex items-center gap-1.5"><Clock size={14} aria-hidden />{[show.age, show.run].filter(Boolean).join(" · ")}</li>
             )}
+            <ShowUpdated show={show} serverToday={serverToday} />
           </ul>
         </div>
       </header>
