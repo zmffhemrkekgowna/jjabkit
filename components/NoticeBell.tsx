@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { Bell, Pin, X } from "lucide-react";
+import RecentCastChanges from "./RecentCastChanges";
 import { KIND_LABEL, type Notice } from "@/types/notice";
 import { fmtNoticeDate, markSeen, readSeen, unreadOf } from "@/lib/notices";
 
 /**
  * 상단 막대의 '소식' 버튼과 모달.
  * - 아직 열어 보지 않은 소식이 있으면 N 배지가 떠요. (열어 본 시각은 이 브라우저의 localStorage에 저장)
+ * - 공지 아래에 '최근 캐스팅 변경'이 나와요(창을 열 때 읽어요). N 배지는 공지에만 떠요.
  * - 본문은 글자 그대로만 보여줘요(HTML로 해석하지 않아요).
  * - 모달은 document.body로 옮겨 그려요. 상단 막대(sticky z-40) 안에 두면 하단 메뉴(z-40)가 모달 위를 덮어요.
  */
@@ -94,6 +96,7 @@ export default function NoticeBell({ notices }: { notices: Notice[] }) {
                   ))}
                 </ul>
               )}
+              <RecentCastChanges onNavigate={close} />
             </div>
           </div>
         </div>,
