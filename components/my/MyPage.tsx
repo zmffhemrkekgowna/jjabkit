@@ -23,7 +23,7 @@ import { appearancesOf, buildMySchedule, showColor, type MyItem } from "@/lib/my
 import { schedCard } from "@/lib/color";
 import Avatar from "../ui/Avatar";
 import { HeartButton } from "../ui/HeartButton";
-import { CurtainTag } from "../ui/Tags";
+import { CancelTag, CurtainTag } from "../ui/Tags";
 import ShowCard from "../ShowCard";
 import SessionSheet from "../casting/SessionSheet";
 import StatsPanel from "./StatsPanel";
@@ -70,7 +70,7 @@ export default function MyPage({ shows }: { shows: Show[] }) {
   // '앞으로'인지는 날짜뿐 아니라 시작 시간까지 한국 시간으로 비교해요. 오늘 회차라도 이미 시작했으면 지난 일정이에요.
   const now = useNowKST();
   const isUpcoming = (i: { session: { date: string; time: string } }) => `${i.session.date} ${i.session.time}` >= now;
-  const upcoming = myItems.filter(isUpcoming);
+  const upcoming = myItems.filter((i) => isUpcoming(i) && !i.session.cancelled); // 취소된 회차는 캘린더 저장에서 빼요
   // 탭은 주소(?tab=)가 기준이에요. 하단 메뉴와 같은 값을 쓰고, 화면 안에서 탭을 눌러도 주소만 바꿔서 서버를 다시 부르지 않아요.
   const tab: Tab = myTabOf(useSearchParams().get("tab"));
   const setTab = (t: Tab) => window.history.replaceState(null, "", `?tab=${t}`);
@@ -90,8 +90,8 @@ export default function MyPage({ shows }: { shows: Show[] }) {
   const baseItems = useMemo(() => buildMySchedule(shows, shown), [shows, shown]);
   // 여러 명이 같은 회차에 함께 서는 날만 골라 볼 수 있어요. (선택한 배우가 2명 이상일 때)
   const items = useMemo(() => (together ? baseItems.filter((i) => i.hit.length >= 2) : baseItems), [baseItems, together]);
-  const nextActor = useMemo(() => items.find((i) => `${i.session.date} ${i.session.time}` >= now) ?? null, [items, now]);
-  const actorUpcoming = useMemo(() => items.filter((i) => `${i.session.date} ${i.session.time}` >= now).map(({ show, session, hit }) => ({ show, session, hit })), [items, now]);
+  const nextActor = useMemo(() => items.find((i) => !i.session.cancelled && `${i.session.date} ${i.session.time}` >= now) ?? null, [items, now]);
+  const actorUpcoming = useMemo(() => items.filter((i) => !i.session.cancelled && `${i.session.date} ${i.session.time}` >= now).map(({ show, session, hit }) => ({ show, session, hit })), [items, now]);
   const nextOwn = useMemo(() => nextMine(shows, mySched.ids), [shows, mySched.ids, now]); // eslint-disable-line react-hooks/exhaustive-deps -- now: 시각이 바뀌면 다시 계산
   const aqk = aq.trim().toLowerCase().replace(/\s+/g, "");
   const chipNames = names.filter((n) => (!aqk || n.toLowerCase().replace(/\s+/g, "").includes(aqk)) && (!onlyPicked || !hidden.has(n)));
@@ -250,8 +250,9 @@ export default function MyPage({ shows }: { shows: Show[] }) {
                           <div key={k} role="gridcell" className={`flex min-h-[4.75rem] min-w-0 flex-col gap-0.5 p-0.5 sm:min-h-[6.5rem] sm:gap-1 sm:p-1 ${inMonth ? "bg-card" : "bg-bg"}`}>
                             <span className={`px-0.5 text-[11px] tabular-nums sm:text-xs ${!inMonth ? "opacity-30" : ""}`}>{day.getDate()}</span>
                             {list.map((i) => (
-                              <button key={i.show.id + i.session.id} onClick={() => open(i)} aria-label={`${fmtDate(day)} ${i.session.time} ${i.show.title} ${i.hit.join(", ")}`}
-                                className={`block w-full min-w-0 rounded-md px-1 py-1 text-left leading-tight hover:brightness-95 sm:px-1.5 ${schedCard(showColor(i.show))?.className ?? "bg-slot text-onslot"}`} style={schedCard(showColor(i.show))?.style}>
+                              <button key={i.show.id + i.session.id} onClick={() => open(i)} aria-label={`${fmtDate(day)} ${i.session.time} ${i.session.cancelled ? "취소된 회차 " : ""}${i.show.title} ${i.hit.join(", ")}`}
+                                className={`block w-full min-w-0 rounded-md px-1 py-1 text-left leading-tight hover:brightness-95 sm:px-1.5 ${i.session.cancelled ? "jjk-cancel-slot" : schedCard(showColor(i.show))?.className ?? "bg-slot text-onslot"}`} style={i.session.cancelled ? undefined : schedCard(showColor(i.show))?.style}>
+                                {i.session.cancelled && <span className="jjk-cancel-text block text-[10px] font-extrabold">취소</span>}
                                 <span className="flex flex-wrap items-center gap-x-0.5 text-[11px] font-bold tabular-nums sm:gap-x-1 sm:text-xs">
                                   {i.session.time}{i.session.curtain && <Star size={9} aria-hidden />}
                                 </span>
@@ -276,9 +277,10 @@ export default function MyPage({ shows }: { shows: Show[] }) {
                     <div className="grid gap-2 sm:grid-cols-2">
                       {byDate.get(k)!.map((i) => (
                         <button key={i.show.id + i.session.id} onClick={() => open(i)}
-                          className={`rounded-xl border border-l-4 border-line p-3 text-left hover:border-brand ${schedCard(showColor(i.show))?.className ?? "bg-card"}`} style={schedCard(showColor(i.show))?.style}>
+                          className={`rounded-xl border border-l-4 border-line p-3 text-left hover:border-brand ${i.session.cancelled ? "jjk-cancel-slot" : schedCard(showColor(i.show))?.className ?? "bg-card"}`} style={i.session.cancelled ? undefined : schedCard(showColor(i.show))?.style}>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold tabular-nums">{i.session.time}</span>
+                            {i.session.cancelled && <CancelTag />}
                             {i.session.curtain && <CurtainTag />}
                           </div>
                           <div className="mt-0.5 text-sm font-medium">{i.show.title}</div>

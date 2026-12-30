@@ -8,7 +8,7 @@ import { schedulePastel } from "./color";
  * - 화면 테마(다크/라이트)와 상관없이 항상 밝은 배경으로 그려서, 메신저에 올려도 잘 보여요.
  * - spec(그릴 내용)을 만드는 함수는 순수 함수라서 따로 테스트할 수 있고, 실제로 그리는 건 renderCalendar 하나예요.
  */
-export interface ImgEntry { time: string; text: string; sub?: string; color?: string; /** 카드 바탕색(공연별 스케줄 색). 없으면 기본 카드색 */ fill?: string; hit?: boolean; star?: boolean }
+export interface ImgEntry { time: string; text: string; sub?: string; color?: string; /** 카드 바탕색(공연별 스케줄 색). 없으면 기본 카드색 */ fill?: string; hit?: boolean; star?: boolean; /** 취소된 회차 */ off?: boolean }
 export interface ImgCell { day: number; inMonth: boolean; dow: number; entries: ImgEntry[] }
 export interface ImgSpec { title: string; subtitle: string; weeks: ImgCell[][]; dimOthers: boolean; footer: string }
 
@@ -34,6 +34,7 @@ export function castingSpec(showTitle: string, idx: ShowIndex, cursor: Date, sel
         text: (() => { const rows = castRows(idx, s); return rows.slice(0, 3).map((x) => x.a.n).join(", ") + (rows.length > 3 ? " …" : ""); })(),
         hit: sel.size > 0 && matches(idx, s, sel),
         star: s.curtain,
+        off: s.cancelled,
         fill: color,
       })),
     };
@@ -60,6 +61,7 @@ export function mySchedSpec(items: MyItem[], cursor: Date, names: string[]): Img
       entries: list.map((i) => ({
         time: i.session.time, text: i.hit.join(" · "), sub: i.show.title, fill: showColor(i.show),
         star: i.session.curtain,
+        off: i.session.cancelled,
       })),
     };
   });
@@ -73,7 +75,7 @@ export function mySchedSpec(items: MyItem[], cursor: Date, names: string[]): Img
 
 /* ───────── 그리기 ───────── */
 export const IMG = { cellW: 150, margin: 40, headH: 124, dowH: 40, footH: 56, entryH: 62, entryHSub: 60, gap: 4, maxEntries: 6, minRowH: 96 } as const;
-const C = { bg: "#F4F4F9", card: "#FFFFFF", ink: "#1B1A22", mute: "#6A6877", line: "#E3E1EA", brand: "#8B1E3F", onbrand: "#FFFFFF", hit: "#FBE8EE", out: "#FAFAFC", slot: "#3B2A47" };
+const C = { bg: "#F4F4F9", card: "#FFFFFF", ink: "#1B1A22", mute: "#6A6877", line: "#E3E1EA", brand: "#8B1E3F", onbrand: "#FFFFFF", hit: "#FBE8EE", out: "#FAFAFC", slot: "#3B2A47", off: "#F1F1F4", offText: "#A32A22" };
 const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 
 /** 칸 높이: 일정이 많은 칸에 맞춰 그 주(줄) 전체를 키워요. 일정이 너무 많으면 +N 한 줄로 줄여요. */
@@ -152,13 +154,14 @@ export async function renderCalendar(spec: ImgSpec, scale = 2): Promise<Blob> {
         const dim = spec.dimOthers && !e.hit;
         ctx.globalAlpha = dim ? 0.4 : 1;
         // 공연 스케줄 색은 화면 달력(라이트)과 같은 파스텔 바탕 + 진한 글자로 그려요.
-        const pas = !e.hit && e.fill ? schedulePastel(e.fill) : null;
-        ctx.fillStyle = e.hit ? C.brand : pas ? pas.bg : C.slot; ctx.fillRect(ex, ey, ew, eh);
-        const fg = e.hit ? C.onbrand : pas ? pas.fg : C.onbrand;
+        const pas = !e.off && !e.hit && e.fill ? schedulePastel(e.fill) : null;
+        ctx.fillStyle = e.off ? C.off : e.hit ? C.brand : pas ? pas.bg : C.slot; ctx.fillRect(ex, ey, ew, eh);
+        const fg = e.off ? C.mute : e.hit ? C.onbrand : pas ? pas.fg : C.onbrand;
         if (e.color) { ctx.fillStyle = e.color; ctx.fillRect(ex, ey, 5, eh); }
         const tx = ex + (e.color ? 11 : 7), tw = ew - (e.color ? 16 : 12);
-        ctx.fillStyle = fg; ctx.font = `700 14px ${FONT}`;
-        ctx.fillText(`${e.time}${e.star ? " ★" : ""}`, tx, ey + 18);
+        ctx.fillStyle = e.off ? C.offText : fg; ctx.font = `700 14px ${FONT}`;
+        ctx.fillText(`${e.time}${e.off ? " 취소" : e.star ? " ★" : ""}`, tx, ey + 18);
+        ctx.fillStyle = fg;
         if (e.sub) {
           ctx.font = `700 14px ${FONT}`; ctx.fillText(fit(ctx, e.text, tw), tx, ey + 36);
           ctx.font = `400 12px ${FONT}`; ctx.globalAlpha *= 0.85; ctx.fillText(fit(ctx, e.sub, tw), tx, ey + 52);

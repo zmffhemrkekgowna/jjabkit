@@ -20,13 +20,14 @@ import PagesAdmin from "./PagesAdmin";
 import ToastHost from "./ToastHost";
 import type { CustomPage, PageSlug, SitePage } from "@/types/page";
 import CastChangesAdmin from "./CastChangesAdmin";
+import SessionCancelAdmin from "./SessionCancelAdmin";
 import ActorRenameAdmin from "./ActorRenameAdmin";
 import CastGate from "./CastGate";
 import type { Tab } from "@/lib/adminTabs";
 
 export type { Tab };
 // 2026-12-11: 가장 많이 쓰는 엑셀 붙여넣기를 첫 탭(처음 열리는 탭)으로.
-const TABS: [Tab, string][] = [["import", "엑셀 붙여넣기"], ["shows", "공연 관리"], ["casting", "캐스팅 변경"], ["actors", "배우 이름 변경"], ["popups", "팝업 광고"], ["notices", "소식·공지"], ["pages", "안내 페이지"], ["backup", "백업·복구"], ["stats", "방문자 통계"]];
+const TABS: [Tab, string][] = [["import", "엑셀 붙여넣기"], ["shows", "공연 관리"], ["casting", "캐스팅 변경"], ["cancel", "공연 취소 관리"], ["actors", "배우 이름 변경"], ["popups", "팝업 광고"], ["notices", "소식·공지"], ["pages", "안내 페이지"], ["backup", "백업·복구"], ["stats", "방문자 통계"]];
 
 export default function AdminPanel({ shows, notices, events, popups, pages, customPages = [], initialTab = "import" }: { shows: Show[]; notices: Notice[]; events: EventItem[]; popups: Popup[]; pages: Record<PageSlug, SitePage & { custom: boolean }>; customPages?: CustomPage[]; initialTab?: Tab }) {
   const router = useRouter();
@@ -62,6 +63,7 @@ export default function AdminPanel({ shows, notices, events, popups, pages, cust
       {tab === "shows" && <ShowsAdmin shows={shows} events={events} onWriteNotice={writeNotice} onOpenImport={() => goTab("import")} />}
       {tab === "import" && <ImportAdmin shows={shows} events={events} />}
       {tab === "casting" && <CastGate><CastChangesAdmin shows={shows} /></CastGate>}
+      {tab === "cancel" && <SessionCancelAdmin shows={shows} />}
       {tab === "actors" && <CastGate><ActorRenameAdmin shows={shows} /></CastGate>}
       {tab === "popups" && <PopupsAdmin popups={popups} />}
       {tab === "notices" && <NoticesAdmin notices={notices} shows={shows} draft={draft} />}

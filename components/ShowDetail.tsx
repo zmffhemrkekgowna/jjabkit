@@ -7,6 +7,7 @@ import type { Show } from "@/types/show";
 import type { EventItem } from "@/types/event";
 import { buildIndex, period } from "@/lib/casting";
 import Poster from "./ui/Poster";
+import CancelledSessions from "./CancelledSessions";
 import ShowUpdated from "./ShowUpdated";
 import { StatusTag } from "./ui/Tags";
 import { FavShowButton } from "./ui/HeartButton";
@@ -73,6 +74,8 @@ export default function ShowDetail({ show, events = [], serverToday, initialOpen
           </ul>
         </div>
       </header>
+
+      <CancelledSessions show={show} serverToday={serverToday} />
 
       {/* '할인 & 이벤트' 탭은 없앴어요(2026-12). 이벤트는 달력 막대·날짜 패널·이벤트 상세에서 그대로 볼 수 있어요. */}
       <div className="flex border-b border-line bg-page px-4">

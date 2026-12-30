@@ -72,6 +72,7 @@ export function friendly(e: unknown): string {
   if (/function public\.import_schedule|import_schedule.*(does not exist|not find)|relation .*schedule_imports.* does not exist|could not find the table .*schedule_imports/i.test(m)) return "DB에 0014_schedule_import.sql 이 아직 적용되지 않았어요. Supabase SQL Editor에서 실행한 뒤 다시 시도해 주세요. (아무것도 등록되지 않았어요)";
   if (/(rename_actor|undo_actor_rename|actor_renames)/i.test(m) && /does not exist|not find|schema cache/i.test(m)) return "DB에 0017_actor_rename.sql 이 아직 적용되지 않았어요. Supabase SQL Editor에서 실행한 뒤 다시 시도해 주세요. (아무것도 바뀌지 않았어요)";
   if (/cast_changes/i.test(m) && /does not exist|not find|schema cache/i.test(m)) return "DB에 0021_cast_changes.sql 이 아직 적용되지 않았어요. Supabase SQL Editor에서 실행한 뒤 다시 시도해 주세요. (아무것도 바뀌지 않았어요)";
+  if (/is_cancelled|cancel_note/i.test(m) && /does not exist|not find|schema cache/i.test(m)) return "DB에 0023_session_cancel.sql 이 아직 적용되지 않았어요. 적용한 뒤 다시 시도해 주세요. (아무것도 바뀌지 않았어요)";
   if (/cast_changes_session_id_role_id_key/i.test(m)) return "이 회차·배역에는 이미 등록된 캐스팅 변경이 있어요. 목록에서 수정해 주세요.";
   if (/too many sessions/i.test(m)) return "한 번에 등록할 수 있는 회차는 5000개까지예요. 파일을 나눠 올려 주세요. (아무것도 등록되지 않았어요)";
   if (/sessions not found|session not found/i.test(m)) return "선택한 회차 중 이미 없어진 것이 있어요. 화면을 새로고침한 뒤 다시 시도해 주세요. (아무것도 바뀌지 않았어요)";

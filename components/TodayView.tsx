@@ -15,6 +15,7 @@ import { eventsForSession } from "@/lib/eventScope";
 import { NO_CAST, castNames, groupByDate, groupByTime, shiftDate, validDate } from "@/lib/today";
 import { schedCard } from "@/lib/color";
 import { showColor } from "@/lib/mySchedule";
+import { CancelTag } from "./ui/Tags";
 import HomeTabs from "./HomeTabs";
 import AdSenseBanner from "./ads/AdSenseBanner";
 import { ADSENSE_SLOT_LIST } from "@/lib/ads";
@@ -44,6 +45,7 @@ export default function TodayView({ shows, events = [], serverToday, since }: { 
   const mine = useMySched();
   const fav = useFavorites();
   const sessionCount = slots.reduce((n, sl) => n + sl.rows.length, 0);
+  const cancelledCount = slots.reduce((n, sl) => n + sl.rows.filter((r) => r.session.cancelled).length, 0);
   const d = fromKey(date);
 
   return (
@@ -64,7 +66,7 @@ export default function TodayView({ shows, events = [], serverToday, since }: { 
       <main className="px-4 pt-4">
         <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
           <h2 className="text-base font-bold">{fmtDate(d)}</h2>
-          {groups.length > 0 && <p aria-live="polite" className="text-sm text-mute">공연 {groups.length}개 · 총 {sessionCount}회차</p>}
+          {groups.length > 0 && <p aria-live="polite" className="text-sm text-mute">공연 {groups.length}개 · 총 {sessionCount}회차{cancelledCount > 0 && ` (취소 ${cancelledCount}회차)`}</p>}
         </div>
         {groups.length > 0 ? (
           <div aria-label="공연 목록" role="group" className="space-y-6">
@@ -75,20 +77,21 @@ export default function TodayView({ shows, events = [], serverToday, since }: { 
                   {rows.map(({ show, session: s }) => {
                     const evs = eventsForSession(events, show.id, date, s.time); // 이 공연의 이 회차(날짜+시간)에 실제로 적용되는 이벤트만(여러 개면 모두)
                     const names = castNames(show, s);
-                    const sc = schedCard(showColor(show));
+                    const sc = s.cancelled ? null : schedCard(showColor(show)); // 취소된 회차는 공연 색 대신 옅은 바탕
                     const isFavShow = fav.ready && fav.shows.has(show.id);
                     const isMine = mine.ready && mine.has(s.id);
                     return (
                       <li key={s.id} className="relative flex border-b border-line last:border-b-0 hover:bg-hit">
                         {/* 줄 전체를 누르면 회차 상세로. 이벤트 배지(링크)만 그 위에서 따로 눌려요. */}
-                        <Link href={`/shows/${show.id}?d=${s.date}&s=${s.id}`} aria-label={`${show.title} ${s.time} 회차 상세`} className="absolute inset-0" />
+                        <Link href={`/shows/${show.id}?d=${s.date}&s=${s.id}`} aria-label={`${show.title} ${s.time} ${s.cancelled ? "취소된 " : ""}회차 상세`} className="absolute inset-0" />
                         {/* 왼쪽 열: 공연명(가로·세로 가운데). 폭은 화면의 약 30%, 좁은 화면에서도 너무 좁아지지 않게 하한을 둬요. 높이는 오른쪽과 같이 늘어나요. */}
-                        <div className={`pointer-events-none flex w-[30%] min-w-[6.5rem] max-w-[13rem] shrink-0 items-center justify-center px-2.5 py-2.5 text-center sm:px-3 ${sc ? sc.className : "bg-slot text-onslot"}`} style={sc?.style}>
+                        <div className={`pointer-events-none flex w-[30%] min-w-[6.5rem] max-w-[13rem] shrink-0 items-center justify-center px-2.5 py-2.5 text-center sm:px-3 ${s.cancelled ? "border-r border-line bg-bg text-mute" : sc ? sc.className : "bg-slot text-onslot"}`} style={sc?.style}>
                           <h3 className="min-w-0 break-keep text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">{show.title}</h3>
                         </div>
                         {/* 오른쪽 열: 이벤트 배지 → 배우 이름 순으로 한 흐름에서 줄바꿈돼요. */}
                         <div className="pointer-events-none flex min-w-0 flex-1 items-center px-3 py-2">
-                          <p className={`min-w-0 flex-1 text-left text-sm leading-6 [overflow-wrap:anywhere] ${names.length ? "" : "text-mute"}`}>
+                          <p className={`min-w-0 flex-1 text-left text-sm leading-6 [overflow-wrap:anywhere] ${names.length && !s.cancelled ? "" : "text-mute"}`}>
+                            {s.cancelled && <CancelTag className="mr-1.5 my-0.5 inline-block align-baseline" />}
                             {evs.map((e) => {
                               const cls = "mr-1.5 my-0.5 inline-block max-w-full break-words rounded bg-hit px-2 py-0.5 align-baseline text-[13px] font-medium leading-snug text-brand";
                               return isHttpUrl(e.linkUrl)

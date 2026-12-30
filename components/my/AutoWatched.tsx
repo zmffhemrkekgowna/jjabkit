@@ -20,7 +20,10 @@ export default function AutoWatched({ shows }: { shows: Show[] }) {
   useEffect(() => {
     // 내 일정을 아직 못 읽었거나 공연 데이터를 못 받았으면(DB 점검 등) 아무것도 바꾸지 않아요.
     if (!mine.ready || shows.length === 0) return;
-    applyAuto(autoTargets(shows, mine.ids, readAutoSkip(), now), mine.ids);
+    // 취소된 회차는 빼고 넘겨요 — 취소가 뒤늦게 등록돼 이미 자동 완료된 회차가 있으면 그 자동 기록도 지워져요(직접 표시한 기록은 그대로).
+    const off = new Set(shows.flatMap((s) => s.sessions.filter((x) => x.cancelled).map((x) => x.id)));
+    const keep = off.size ? new Set([...mine.ids].filter((id) => !off.has(id))) : mine.ids;
+    applyAuto(autoTargets(shows, mine.ids, readAutoSkip(), now), keep);
   }, [mine.ready, mine.ids, shows, now, skip, applyAuto]);
   return null;
 }

@@ -20,6 +20,10 @@ export interface Session {
    * 이때 cast[roleId]는 이미 바뀐 배우 id예요. 관리자 화면·저장에는 절대 쓰지 않아요.
    */
   changes?: Record<string, string>;
+  /** 취소된 회차(DB 0023, 관리자 '공연 취소 관리'). 정상 회차에는 없어요. 회차 삭제와는 별개예요. */
+  cancelled?: boolean;
+  /** 취소 사유·공지(선택) */
+  cancelNote?: string;
 }
 
 export interface Show {

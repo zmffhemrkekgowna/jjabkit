@@ -65,3 +65,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .jjk-change { color: #E11D2A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .jjk-change { color: #FF6B6B; } }
 :root[data-theme="dark"] .jjk-change { color: #FF6B6B; }
+/* 회차 취소(components/ui/Tags.tsx의 CancelTag, 상세 안내 상자, 달력의 취소 회차): 연한 붉은 파스텔 바탕 + 진한 붉은 글자 */
+:root { --cancel:#A32A22; --cancelbg:#FBE4E1; --cancelline:#F0C4BF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cancel:#FFA59C; --cancelbg:#3B1B19; --cancelline:#5E2B27; } }
+:root[data-theme="dark"] { --cancel:#FFA59C; --cancelbg:#3B1B19; --cancelline:#5E2B27; }
+.jjk-cancel-tag { background: var(--cancelbg); color: var(--cancel); }
+.jjk-cancel-text { color: var(--cancel); }
+.jjk-cancel-box { background: var(--cancelbg); border: 1px solid var(--cancelline); }
+/* 달력 안의 취소 회차 카드: 공연 색 대신 옅은 회색 바탕이라 정상 회차와 바로 구분돼요 */
+.jjk-cancel-slot { background: var(--bg); color: var(--mute); box-shadow: inset 0 0 0 1px var(--cancelline); }

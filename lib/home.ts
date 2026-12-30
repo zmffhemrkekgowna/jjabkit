@@ -9,7 +9,7 @@ export interface NextMine { show: Show; session: Session; days: number; extra: n
 export function nextMine(shows: Show[], ids: Set<string>, now = Date.now()): NextMine | null {
   const cur = nowKST(now), today = todayKST(now);
   const list: { show: Show; session: Session }[] = [];
-  for (const show of shows) for (const session of show.sessions) if (ids.has(session.id) && `${session.date} ${session.time}` >= cur) list.push({ show, session });
+  for (const show of shows) for (const session of show.sessions) if (ids.has(session.id) && !session.cancelled && `${session.date} ${session.time}` >= cur) list.push({ show, session });
   if (list.length === 0) return null;
   list.sort((a, b) => (a.session.date + a.session.time + a.show.title).localeCompare(b.session.date + b.session.time + b.show.title));
   const f = list[0];

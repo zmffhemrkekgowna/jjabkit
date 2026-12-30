@@ -8,6 +8,11 @@ export function StatusTag({ status, closing = false, className = "" }: { status:
   return <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${tone} ${className}`}>{isClosing ? "폐막 임박" : status ? STATUS_LABEL[status] : "일정 미정"}</span>;
 }
 
+/** 취소된 회차 표시(관리자 '공연 취소 관리', DB 0023). 회차 옆에 붙는 배지라 날짜로 계산하는 공연 상태(StatusTag)와는 별개예요. */
+export function CancelTag({ label = "취소", className = "" }: { label?: string; className?: string }) {
+  return <span className={`jjk-cancel-tag rounded-full px-2 py-0.5 text-xs font-bold ${className}`}>{label}</span>;
+}
+
 export function CurtainTag() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-xs font-medium text-[var(--ongold)]">
