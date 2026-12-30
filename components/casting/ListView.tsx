@@ -41,12 +41,13 @@ export default function ListView({ idx, from, to, sel, only, onOpen }: Props) {
           // 한 줄 전체를 누르면 상세 시트가 열려요(투명 버튼을 줄 위에 깔아요).
           <li key={s.id} className="relative grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-baseline gap-x-2.5 rounded-lg px-1.5 py-[7px] hover:bg-bg sm:gap-x-4 sm:px-3">
             <button onClick={() => onOpen(date, s.id)} className="absolute inset-0 rounded-lg"
-              aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[dow]}) ${s.time} ${names.map((x) => x.n).join(", ")}, 자세히 보기`} />
+              aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[dow]}) ${s.time} ${s.cancelled ? "취소된 회차 " : ""}${names.map((x) => x.n).join(", ")}, 자세히 보기`} />
             <span aria-hidden className="text-[15px] leading-[22px] tabular-nums text-ink sm:text-base sm:leading-[22px]">{String(d.getMonth() + 1).padStart(2, "0")}.{String(d.getDate()).padStart(2, "0")}</span>
             <span aria-hidden className={`text-sm leading-[22px] ${dow === 0 ? "jjk-sun" : dow === 6 ? "jjk-sat" : "text-mute"}`}>({DOW[dow]})</span>
-            <span aria-hidden className="text-[15px] leading-[22px] tabular-nums text-ink sm:text-base sm:leading-[22px]">{s.time}</span>
+            <span aria-hidden className="text-[15px] leading-[22px] tabular-nums text-ink sm:text-base sm:leading-[22px]">{s.cancelled ? <s className="text-mute">{s.time}</s> : s.time}</span>
             <span className="min-w-0 break-keep text-sm leading-[22px] text-mute [overflow-wrap:anywhere]">
               <span aria-hidden>
+                {s.cancelled && <span className="jjk-cancel-text mr-1.5 font-bold">취소</span>}
                 {names.map((x, i) => (
                   <span key={x.key} className={sel.has(x.id) ? "font-bold text-brand" : ""}>{x.n}{i < names.length - 1 ? ", " : ""}</span>
                 ))}

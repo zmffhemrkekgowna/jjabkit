@@ -2,7 +2,7 @@
 
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { actorOf, castRows, fmtDate, fromKey, matches, visibleOn, type ShowIndex } from "@/lib/casting";
-import { CurtainTag } from "../ui/Tags";
+import { CancelTag, CurtainTag } from "../ui/Tags";
 import type { EventItem } from "@/types/event";
 import { eventApplies, usableEvent } from "@/lib/eventScope";
 
@@ -51,7 +51,8 @@ export default function DayPanel({ idx, date, sel, only, events = [], onOpen, on
                   className={`flex w-full items-start gap-2 rounded-xl border p-3 text-left ${ok ? "border-brand bg-hit" : "border-line hover:border-brand"} ${filtering && !ok ? "opacity-60" : ""}`}>
                   <span className="min-w-0 flex-1">
                     <span className="mb-1.5 flex flex-wrap items-center gap-2">
-                      <span className="text-lg font-bold tabular-nums">{s.time}</span>
+                      <span className="text-lg font-bold tabular-nums">{s.cancelled ? <s className="text-mute">{s.time}</s> : s.time}</span>
+                  {s.cancelled && <CancelTag />}
                       {s.curtain && <CurtainTag />}
                       {ok && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-onbrand">선택 조건 일치</span>}
                       {/* 이 회차에 실제로 적용되는 이벤트만 배지로(없으면 아무것도 안 나와요). 여러 개면 모두 보여요. */}

@@ -7,7 +7,7 @@ import { DOW, addDays, fmtDate, fromKey, toKey } from "@/lib/casting";
 import { showColor } from "@/lib/mySchedule";
 import { schedCard } from "@/lib/color";
 import { castNames } from "@/lib/ics";
-import { CurtainTag } from "../ui/Tags";
+import { CancelTag, CurtainTag } from "../ui/Tags";
 import { matches, useWatched } from "@/lib/watched";
 import { hasEnded, useAutoSkip } from "@/lib/autoWatched";
 import { useDialogFocus } from "@/lib/useDialogFocus";
@@ -59,7 +59,7 @@ export default function MySchedCalendar({ items, now, today, onRemove, onOpenSes
 
   const closeDetail = () => setDetail(null);
   const selList = selDate ? byDate.get(selDate) ?? [] : [];
-  const label = (i: Item) => `${fmtDate(fromKey(i.session.date))} ${i.session.time} ${i.show.title}`;
+  const label = (i: Item) => `${fmtDate(fromKey(i.session.date))} ${i.session.time} ${i.session.cancelled ? "취소된 회차 " : ""}${i.show.title}`;
 
   return (
     <div className="space-y-3">
@@ -97,8 +97,9 @@ export default function MySchedCalendar({ items, now, today, onRemove, onOpenSes
                   const cast = castNames(i.show, i.session);
                   return (
                     <button key={i.session.id} onClick={() => { setSelDate(k); setDetail(i.session.id); }} aria-label={`${label(i)} 상세 보기`}
-                      className={`${n === 2 ? "hidden sm:block" : "block"} w-full min-w-0 rounded-md px-1 py-1 text-left leading-tight hover:brightness-95 sm:px-1.5 ${isPast(i) ? "opacity-55" : ""} ${!inMonth ? "opacity-70" : ""} ${schedCard(showColor(i.show))?.className ?? "bg-slot text-onslot"}`}
-                      style={schedCard(showColor(i.show))?.style}>
+                      className={`${n === 2 ? "hidden sm:block" : "block"} w-full min-w-0 rounded-md px-1 py-1 text-left leading-tight hover:brightness-95 sm:px-1.5 ${isPast(i) ? "opacity-55" : ""} ${!inMonth ? "opacity-70" : ""} ${i.session.cancelled ? "jjk-cancel-slot" : schedCard(showColor(i.show))?.className ?? "bg-slot text-onslot"}`}
+                      style={i.session.cancelled ? undefined : schedCard(showColor(i.show))?.style}>
+                      {i.session.cancelled && <span className="jjk-cancel-text block text-[10px] font-extrabold">취소</span>}
                       <span className="flex items-center gap-x-0.5 text-[11px] font-bold tabular-nums sm:text-xs">{i.session.time}{i.session.curtain && <Star size={9} aria-hidden />}</span>
                       <span className="line-clamp-2 break-keep text-[10px] font-bold sm:line-clamp-1 sm:text-[11px]">{i.show.title}</span>
                       {cast.length > 0 && <span className="hidden truncate text-[10px] sm:block">{cast.slice(0, 2).join(" · ")}{cast.length > 2 ? " 외" : ""}</span>}
@@ -122,8 +123,8 @@ export default function MySchedCalendar({ items, now, today, onRemove, onOpenSes
                 return (
                   <li key={i.session.id}>
                     <button onClick={() => { setDetail(i.session.id); }} aria-label={`${label(i)} 상세 보기`}
-                      className={`block w-full rounded-xl border border-l-4 border-line p-3 text-left hover:border-brand ${isPast(i) ? "opacity-70" : ""} ${schedCard(showColor(i.show))?.className ?? "bg-bg"}`} style={schedCard(showColor(i.show))?.style}>
-                      <span className="flex flex-wrap items-center gap-1.5"><span className="font-bold tabular-nums">{i.session.time}</span>{i.session.curtain && <CurtainTag />}{isWatched(i) ? <span className="inline-flex items-center gap-0.5 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-onbrand"><Check size={11} aria-hidden />관극 완료</span> : isPast(i) && <span className="text-xs opacity-75">지난 일정</span>}</span>
+                      className={`block w-full rounded-xl border border-l-4 border-line p-3 text-left hover:border-brand ${isPast(i) ? "opacity-70" : ""} ${i.session.cancelled ? "jjk-cancel-slot" : schedCard(showColor(i.show))?.className ?? "bg-bg"}`} style={i.session.cancelled ? undefined : schedCard(showColor(i.show))?.style}>
+                      <span className="flex flex-wrap items-center gap-1.5"><span className="font-bold tabular-nums">{i.session.time}</span>{i.session.cancelled && <CancelTag />}{i.session.curtain && <CurtainTag />}{isWatched(i) ? <span className="inline-flex items-center gap-0.5 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-onbrand"><Check size={11} aria-hidden />관극 완료</span> : isPast(i) && <span className="text-xs opacity-75">지난 일정</span>}</span>
                       <span className="mt-0.5 block font-medium">{i.show.title}</span>
                       <span className="mt-0.5 block truncate text-xs opacity-75">{cast.length ? cast.join(" · ") : "출연진 미정"}</span>
                     </button>
@@ -157,7 +158,7 @@ function DetailDialog({ item, past, watched, auto, ended, skipped, onToggleWatch
         className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card p-4 sm:rounded-2xl">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 border-l-4 pl-2" style={{ borderLeftColor: showColor(show) }}>
-            <p className="text-xs text-mute">{past ? "지난 일정" : "다가오는 일정"}</p>
+            <p className="text-xs text-mute">{session.cancelled ? <CancelTag /> : past ? "지난 일정" : "다가오는 일정"}</p>
             <h3 className="font-bold">{show.title}</h3>
           </div>
           <button ref={closeRef} onClick={onClose} aria-label="닫기" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-mute hover:text-brand"><X size={18} aria-hidden /></button>
@@ -169,12 +170,13 @@ function DetailDialog({ item, past, watched, auto, ended, skipped, onToggleWatch
           <div className="flex gap-2"><dt className="w-12 shrink-0 text-mute">캐스트</dt><dd>{cast.join(" · ") || "출연진 미정"}</dd></div>
         </dl>
         <div className="mt-4 rounded-xl border border-line bg-bg p-3">
-          <button onClick={onToggleWatched} disabled={!past && !watched} aria-pressed={watched}
+          <button onClick={onToggleWatched} disabled={(!past || !!session.cancelled) && !watched} aria-pressed={watched}
             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-sm font-bold disabled:opacity-50 ${watched ? "border-brand bg-brand text-onbrand" : "border-brand text-brand"}`}>
             <Check size={15} aria-hidden />{watched ? (auto ? "자동 관극 완료 · 누르면 관람 예정으로 되돌리기" : "관극 완료 (누르면 취소)") : "관극 완료로 표시"}
           </button>
           <p className="mt-1.5 text-xs text-mute">{watched
             ? (auto ? "공연이 끝나 자동으로 관극 완료됐어요. 안 보셨으면 눌러서 되돌려 주세요." : "관극 통계에 반영돼요.")
+            : session.cancelled ? "취소된 회차라 자동으로 관극 완료되지 않고, 관극 통계에도 들어가지 않아요."
             : skipped ? "자동 완료를 되돌린 회차예요. 다시 자동 완료되지 않아요. 보셨으면 직접 표시해 주세요."
             : past && !ended ? "공연이 끝나면 자동으로 관극 완료돼요. 지금 바로 표시할 수도 있어요."
             : past ? "관극 통계에 들어가지 않은 회차예요. 보셨으면 표시해 주세요."

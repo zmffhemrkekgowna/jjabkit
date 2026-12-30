@@ -8,7 +8,7 @@ import { useMySched } from "@/lib/mySched";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import Avatar from "../ui/Avatar";
 import { HeartButton } from "../ui/HeartButton";
-import { CurtainTag } from "../ui/Tags";
+import { CancelTag, CurtainTag } from "../ui/Tags";
 
 interface Props {
   idx: ShowIndex; date: string; focusId?: string; sel: Set<string>; only: boolean;
@@ -55,7 +55,8 @@ export default function SessionSheet({ idx, date, focusId, sel, only, toggle, on
                 className={`rounded-2xl border p-3 ${ok ? "border-brand bg-hit" : "border-line"} ${s.id === focusId ? "ring-2 ring-brand" : ""}`}>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <Clock size={16} aria-hidden />
-                  <span className="text-lg font-bold tabular-nums">{s.time}</span>
+                  <span className="text-lg font-bold tabular-nums">{s.cancelled ? <s className="text-mute">{s.time}</s> : s.time}</span>
+                  {s.cancelled && <CancelTag />}
                   {s.curtain && <CurtainTag />}
                   {ok && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-onbrand">{favMode ? "관심 배우 출연" : "선택 조건 일치"}</span>}
                 </div>
@@ -80,6 +81,8 @@ export default function SessionSheet({ idx, date, focusId, sel, only, toggle, on
                 </ul>
                 {(() => {
                   const added = mine.has(s.id);
+                  // 취소된 회차는 새로 담을 수 없어요. 이미 담아 둔 회차는 지울 수 있게 버튼을 그대로 둬요.
+                  if (s.cancelled && !added) return <p className="mt-3 rounded-xl border border-line bg-bg py-2.5 text-center text-sm text-mute">취소된 회차라 내 일정에 담을 수 없어요.</p>;
                   return (
                     <button onClick={() => mine.toggle(s.id)} aria-pressed={added} aria-label={added ? "내 일정 삭제" : "내 일정 추가"}
                       className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-bold ${added ? "border-brand bg-hit text-brand" : "border-brand bg-brand text-onbrand"}`}>

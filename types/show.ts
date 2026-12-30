@@ -20,6 +20,8 @@ export interface Session {
    * 이때 cast[roleId]는 이미 바뀐 배우 id예요. 관리자 화면·저장에는 절대 쓰지 않아요.
    */
   changes?: Record<string, string>;
+  /** 취소된 공연의 취소 적용일(포함) 이후 회차면 true. DB에 회차별로 저장하지 않고 공연의 cancelFrom으로 계산해요(lib/db/shows.ts). */
+  cancelled?: boolean;
 }
 
 export interface Show {
@@ -41,6 +43,10 @@ export interface Show {
   created?: string;
   /** 회차·캐스팅을 마지막으로 바꾼 시각(ISO, DB 0020이 자동 기록). UPDATE 배지·관리자 '일정 수정' 날짜에 써요. 기록 전이면 비어 있어요. */
   schedUpdated?: string;
+  /** 공연 취소(DB 0023). 비어 있으면 정상, 날짜(YYYY-MM-DD)가 있으면 취소된 공연 — 이 날짜부터의 회차가 취소예요. 삭제·날짜로 계산하는 상태와는 별개예요. */
+  cancelFrom?: string;
+  /** 취소 사유·공지(선택) */
+  cancelNote?: string;
   /** 기본 포스터에 얹는 글자 (공연명을 공백으로 나눔) */
   poster: string[];
   roles: Role[];

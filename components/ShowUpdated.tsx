@@ -16,7 +16,7 @@ export default function ShowUpdated({ show, serverToday }: { show: Show; serverT
   const day = updated || created;
   if (!day) return null;
   const text = (day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day).replace(/-/g, ".");
-  const n = show.sessions.filter((s) => s.changes && s.date >= today).length;
+  const n = show.sessions.filter((s) => s.changes && !s.cancelled && s.date >= today).length;
   return (
     <li className="flex items-center gap-1.5"><RefreshCw size={14} aria-hidden /><span>{updated ? "최근 업데이트" : "등록"} {text}{n > 0 && ` · 캐스팅 변경 ${n}회차`}</span></li>
   );

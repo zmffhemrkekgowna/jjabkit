@@ -28,13 +28,14 @@ export const hasEnded = (show: Pick<Show, "run">, s: { date: string; time: strin
 
 /**
  * 자동으로 관극 완료할 회차 목록. ids: 내 일정 회차 id / skip: 사용자가 되돌린 회차 id.
+ * 취소된 회차(공연 취소 관리)는 열리지 않은 공연이라 자동 완료하지 않아요.
  * 이미 기록이 있는지(중복)는 watched.applyAuto가 다시 확인해요.
  */
 export function autoTargets(shows: Show[], ids: Set<string>, skip: Set<string>, now: string): Omit<WatchedRecord, "at" | "auto">[] {
   const out: Omit<WatchedRecord, "at" | "auto">[] = [];
   if (ids.size === 0) return out;
   for (const show of shows) for (const s of show.sessions) {
-    if (!ids.has(s.id) || skip.has(s.id) || !hasEnded(show, s, now)) continue;
+    if (!ids.has(s.id) || s.cancelled || skip.has(s.id) || !hasEnded(show, s, now)) continue;
     out.push({ show: show.title, showId: show.id, sessionId: s.id, date: s.date, time: s.time, actors: castNames(show, s), genre: show.genre });
   }
   return out;

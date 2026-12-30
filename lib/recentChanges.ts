@@ -11,12 +11,12 @@ export interface RecentChangeRow {
   roles: { name: string; short_name: string } | null;
   sessions: {
     show_id: string; starts_on: string; starts_at: string;
-    shows: { title: string } | null;
+    shows: { title: string; cancelled_from?: string | null } | null;
     session_cast: { role_id: string; cast_member_id: string | null }[] | null;
   } | null;
 }
 
-const COLS = "id,role_id,from_name,to_member_id,to_name,created_at,roles(name,short_name),sessions!inner(show_id,starts_on,starts_at,shows(title),session_cast(role_id,cast_member_id))";
+const COLS = "id,role_id,from_name,to_member_id,to_name,created_at,roles(name,short_name),sessions!inner(show_id,starts_on,starts_at,shows(title,cancelled_from),session_cast(role_id,cast_member_id))";
 
 /**
  * 오늘 이후 회차의 변경만 공연별로 묶어요. 최근에 등록한 공연이 위, 공연 안에서는 가까운 회차가 위예요.
@@ -27,6 +27,7 @@ export function groupRecentChanges(rows: RecentChangeRow[], today: string): Rece
   for (const r of rows) {
     const s = r.sessions;
     if (!s || !s.shows || !r.to_member_id || s.starts_on < today) continue;
+    if (s.shows.cancelled_from && s.starts_on >= s.shows.cancelled_from) continue; // 취소된 회차의 배우 변경은 알리지 않아요
     if ((s.session_cast ?? []).some((c) => c.role_id === r.role_id && c.cast_member_id === r.to_member_id)) continue;
     const g = by.get(s.show_id) ?? { showId: s.show_id, title: s.shows.title.trim(), registered: "", items: [] };
     if (!g.registered || Date.parse(r.created_at) > Date.parse(g.registered)) g.registered = r.created_at;
@@ -40,7 +41,9 @@ export function groupRecentChanges(rows: RecentChangeRow[], today: string): Rece
 
 /** 방문자 권한으로 읽기만 해요. 실패하면 오류를 던져요(화면이 안내 문구를 보여 줘요). */
 export async function fetchRecentChanges(db: SupabaseClient, today: string): Promise<RecentChangeGroup[]> {
-  const { data, error } = await db.from("cast_changes").select(COLS).gte("sessions.starts_on", today).order("created_at", { ascending: false }).limit(500);
+  const read = (cols: string) => db.from("cast_changes").select(cols).gte("sessions.starts_on", today).order("created_at", { ascending: false }).limit(500);
+  let { data, error } = await read(COLS);
+  if (error && /cancelled_from/i.test(error.message)) ({ data, error } = await read(COLS.replace(",cancelled_from", ""))); // 0023 미실행 DB
   if (error) throw new Error(error.message);
   return groupRecentChanges((data ?? []) as unknown as RecentChangeRow[], today);
 }

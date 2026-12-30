@@ -89,7 +89,7 @@ export default function MonthView({ idx, cursor, sel, only, today, events = [], 
                         {list.map((s) => {
                           const ok = sel.size > 0 && matches(idx, s, sel);
                           const rows = castRows(idx, s), all = rows.map((x) => x.a.n), from = rows.map((x) => x.from);
-                          return <SlotCard key={s.id} color={color} time={s.time} star={s.curtain} all={all} from={from} state={sel.size > 0 ? (ok ? "hit" : "dim") : "normal"} onClick={() => onOpen(k, s.id)} ariaLabel={`${fmtDate(day)} ${s.time} ${rows.map((x) => (x.from ? `${x.a.n}(${x.from}에서 변경)` : x.a.n)).join(", ")}, 전체 출연진 보기`} />;
+                          return <SlotCard key={s.id} color={color} time={s.time} cancelled={s.cancelled} star={s.curtain} all={all} from={from} state={sel.size > 0 ? (ok ? "hit" : "dim") : "normal"} onClick={() => onOpen(k, s.id)} ariaLabel={`${fmtDate(day)} ${s.time} ${s.cancelled ? "취소된 회차 " : ""}${rows.map((x) => (x.from ? `${x.a.n}(${x.from}에서 변경)` : x.a.n)).join(", ")}, 전체 출연진 보기`} />;
                         })}
                       </div>
                     );
