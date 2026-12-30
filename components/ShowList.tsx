@@ -10,8 +10,9 @@ import { isClosingSoon, statusOf, type ShowStatus } from "@/lib/status";
 import { useTodayKST } from "@/lib/useToday";
 import { useFavorites } from "@/lib/favorites";
 import { HeartButton } from "./ui/HeartButton";
-import { FreshBadge, StatusTag } from "./ui/Tags";
+import { CancelTag, FreshBadge, StatusTag } from "./ui/Tags";
 import { freshBadge } from "@/lib/fresh";
+import { cancelLabel } from "@/lib/cancelled";
 import HomeTabs from "./HomeTabs";
 import AdSenseBanner from "./ads/AdSenseBanner";
 import { ADSENSE_SLOT_LIST } from "@/lib/ads";
@@ -96,7 +97,7 @@ export default function ShowList({ shows }: { shows: Show[] }) {
 
   const [sort, setSort] = useState<SortKey>(DEFAULT_SORT);
   const rows = useMemo(() => {
-    const found = searchShows(shows, q).filter(({ show: s }) => (cat === "전체" || s.genre === cat) && (q.trim() !== "" || st === "전체" || (st === "closing" ? !s.cancelFrom && isClosingSoon(s, today) : statusOf(s, today) === st)));
+    const found = searchShows(shows, q).filter(({ show: s }) => (cat === "전체" || s.genre === cat) && (q.trim() !== "" || st === "전체" || (st === "closing" ? isClosingSoon(s, today) : statusOf(s, today) === st)));
     return sortShows(found, sort);
   }, [shows, q, cat, st, sort, today]);
   const validIds = useMemo(() => new Set(shows.map((s) => s.id)), [shows]);
@@ -180,7 +181,8 @@ export default function ShowList({ shows }: { shows: Show[] }) {
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-base font-bold leading-snug"><Hit text={s.title} q={q} />{(() => { const b = freshBadge(s, today); return b && <FreshBadge kind={b} />; })()}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-mute">
-                      <StatusTag status={statusOf(s, today)} closing={isClosingSoon(s, today)} cancelled={!!s.cancelFrom} />
+                      <StatusTag status={statusOf(s, today)} closing={isClosingSoon(s, today)} />
+                      {(() => { const c = cancelLabel(s, today); return c && <CancelTag label={c} />; })()}
                       <span>{s.genre}</span>
                     </span>
                     {actors.length > 0 && (

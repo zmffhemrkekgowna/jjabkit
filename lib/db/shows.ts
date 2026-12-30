@@ -1,6 +1,7 @@
 import { posterTypeOf, toStaticPoster } from "@/lib/posterFile";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DbError } from "./errors";
+import { saveSessionCancel } from "./sessionCancel";
 import { applyCastChanges, fetchCastChangesForShows } from "./castChanges";
 import type { Genre, Session, SessionInput, Show, ShowPatch } from "@/types/show";
 
@@ -15,8 +16,8 @@ const SELECT_BASE = `
 const SELECT = SELECT_BASE.replace("poster_palette,", "poster_palette, schedule_color,");
 /** schedule_updated_at(일정 수정일) 칸은 0020을 실행해야 생겨요. 없으면 그 칸만 빼고 다시 읽어요(배지·관리자 날짜만 비어 보여요). */
 const SELECT_FULL = SELECT.replace("created_at,", "created_at, schedule_updated_at,");
-/** cancelled_from·cancel_note(공연 취소) 칸은 0023을 실행해야 생겨요. 없으면 그 칸만 빼고 다시 읽어요(모두 정상 공연으로 보여요). */
-const SELECT_ALL = SELECT_FULL.replace("created_at,", "created_at, cancelled_from, cancel_note,");
+/** is_cancelled·cancel_note(회차 취소) 칸은 0023을 실행해야 생겨요. 없으면 그 칸만 빼고 다시 읽어요(모두 정상 회차로 보여요). */
+const SELECT_ALL = SELECT_FULL.replace("is_time_sale,", "is_time_sale, is_cancelled, cancel_note,");
 /**
  * 가벼운 조회: 회차별 캐스팅(session_cast)을 빼요. 캐스팅이 DB에서 읽는 양의 약 80%라(2026-12 기준 19,165줄, 약 3MB),
  * 회차 캐스팅을 안 쓰는 화면(홈·백업)은 이걸 써요. 결과의 session.cast는 빈 객체예요.
@@ -29,13 +30,12 @@ interface ShowRow {
   venue: string; region: string; age_rating: string; runtime_text: string; early_bird_text: string;
   poster_url: string | null; poster_palette: string; schedule_color?: string | null;
   created_at?: string | null; schedule_updated_at?: string | null;
-  cancelled_from?: string | null; cancel_note?: string | null;
   roles: {
     id: string; name: string; short_name: string; sort_order: number;
     cast_members: { id: string; name: string; sort_order: number }[];
   }[];
   sessions: {
-    id: string; starts_on: string; starts_at: string; is_curtain_call: boolean; is_time_sale: boolean;
+    id: string; starts_on: string; starts_at: string; is_curtain_call: boolean; is_time_sale: boolean; is_cancelled?: boolean; cancel_note?: string | null;
     session_cast?: { role_id: string; cast_member_id: string | null }[]; // 가벼운 조회(lite)에서는 없어요
   }[];
 }
@@ -57,8 +57,6 @@ function toShow(r: ShowRow): Show {
     img: r.poster_url ?? "",
     created: r.created_at ?? "",
     schedUpdated: r.schedule_updated_at ?? "",
-    cancelFrom: r.cancelled_from ?? "",
-    cancelNote: r.cancelled_from ? r.cancel_note ?? "" : "",
     poster: r.title.split(" ").filter(Boolean),
     roles: [...r.roles]
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -77,7 +75,7 @@ function toShow(r: ShowRow): Show {
       curtain: s.is_curtain_call,
       timesale: s.is_time_sale,
       cast: Object.fromEntries((s.session_cast ?? []).map((c) => [c.role_id, c.cast_member_id ?? ""])),
-      ...(r.cancelled_from && s.starts_on >= r.cancelled_from ? { cancelled: true } : {}),
+      ...(s.is_cancelled ? { cancelled: true, cancelNote: s.cancel_note ?? "" } : {}),
     })),
   };
 }
@@ -105,7 +103,7 @@ async function select<T>(build: (cols: string) => PromiseLike<{ data: T; error: 
   // 새 칸이 아직 없는 DB(0023·0020·0009 미실행)에서도 공연이 보이도록, 칸이 없다는 오류면 한 단계씩 빼고 다시 읽어요.
   const c = (cols: string) => (light ? lite(cols) : cols);
   let r = await build(c(SELECT_ALL));
-  if (r.error && /cancelled_from|cancel_note/i.test(r.error.message)) r = await build(c(SELECT_FULL));
+  if (r.error && /is_cancelled|cancel_note/i.test(r.error.message)) r = await build(c(SELECT_FULL));
   if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(c(SELECT));
   if (r.error && /schedule_color/i.test(r.error.message)) return run(build(c(SELECT_BASE)));
   if (r.error) throw new Error(r.error.message);
@@ -216,7 +214,10 @@ export const restoreNote = (res: unknown) => {
 export async function restoreSessions(db: SupabaseClient, showId: string, sessions: Session[]): Promise<RestoreReport> {
   if (sessions.length === 0) return { uncast: 0, dropped: 0 };
   const payload = sessions.map((s) => ({ id: s.id, date: s.date, time: s.time, curtain: s.curtain, timesale: s.timesale, cast: s.cast }));
-  return reportOf(await run(db.rpc("restore_sessions", { p_show_id: showId, p_sessions: payload })));
+  const rep = reportOf(await run(db.rpc("restore_sessions", { p_show_id: showId, p_sessions: payload })));
+  // 취소돼 있던 회차(0023)는 되살린 뒤에도 취소 상태 그대로 둬요(DB 함수는 이 칸을 몰라요).
+  for (const s of sessions) if (s.cancelled) await saveSessionCancel(db, s.id, s.cancelNote ?? "");
+  return rep;
 }
 
 /** 공연과 딸린 모든 데이터(배역·배우·회차·캐스팅·이벤트)를 DB에서 한 번에 지우고, 되살릴 때 쓸 원본을 돌려받아요. */

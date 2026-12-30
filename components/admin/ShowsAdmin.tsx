@@ -127,7 +127,7 @@ export default function ShowsAdmin({ shows, events, onWriteNotice, onOpenImport 
                       <span className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate font-medium">{x.title || "(제목 없음)"}</span>
                         <span className="shrink-0 text-xs text-mute">{x.genre}</span>
-                        <StatusTag status={statusOf(x, today)} cancelled={!!x.cancelFrom} className="shrink-0" />
+                        <StatusTag status={statusOf(x, today)} className="shrink-0" />
                         <ChevronRight size={16} aria-hidden className="shrink-0 text-mute" />
                       </span>
                       <UploadLine show={x} />

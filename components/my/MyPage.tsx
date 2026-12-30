@@ -171,7 +171,7 @@ export default function MyPage({ shows }: { shows: Show[] }) {
                       <li key={a.show.id + a.roleName}>
                         <Link href={`/shows/${a.show.id}`} className="flex items-start justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2 hover:border-brand">
                           <span className="min-w-0 flex-1">
-                            <span className="block break-words text-sm font-bold leading-snug [overflow-wrap:anywhere]">{a.show.title}{a.show.cancelFrom && <CancelTag className="ml-1.5 inline-block align-[1px]" />}</span>
+                            <span className="block break-words text-sm font-bold leading-snug [overflow-wrap:anywhere]">{a.show.title}</span>
                             <span className="mt-0.5 block break-words text-xs text-mute [overflow-wrap:anywhere]">{a.roleName}</span>
                           </span>
                           <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs font-medium tabular-nums text-mute">{a.count}회차</span>

@@ -20,7 +20,7 @@ import PagesAdmin from "./PagesAdmin";
 import ToastHost from "./ToastHost";
 import type { CustomPage, PageSlug, SitePage } from "@/types/page";
 import CastChangesAdmin from "./CastChangesAdmin";
-import ShowCancelAdmin from "./ShowCancelAdmin";
+import SessionCancelAdmin from "./SessionCancelAdmin";
 import ActorRenameAdmin from "./ActorRenameAdmin";
 import CastGate from "./CastGate";
 import type { Tab } from "@/lib/adminTabs";
@@ -63,7 +63,7 @@ export default function AdminPanel({ shows, notices, events, popups, pages, cust
       {tab === "shows" && <ShowsAdmin shows={shows} events={events} onWriteNotice={writeNotice} onOpenImport={() => goTab("import")} />}
       {tab === "import" && <ImportAdmin shows={shows} events={events} />}
       {tab === "casting" && <CastGate><CastChangesAdmin shows={shows} /></CastGate>}
-      {tab === "cancel" && <ShowCancelAdmin shows={shows} />}
+      {tab === "cancel" && <SessionCancelAdmin shows={shows} />}
       {tab === "actors" && <CastGate><ActorRenameAdmin shows={shows} /></CastGate>}
       {tab === "popups" && <PopupsAdmin popups={popups} />}
       {tab === "notices" && <NoticesAdmin notices={notices} shows={shows} draft={draft} />}

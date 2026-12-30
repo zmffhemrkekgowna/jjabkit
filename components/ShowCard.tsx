@@ -20,7 +20,7 @@ export default function ShowCard({ show, hit = [], hitNote = "", note = "" }: { 
       <Link href={`/shows/${show.id}`} className="group block">
         <div className="relative overflow-hidden rounded-2xl border border-line">
           <Poster show={show} className="aspect-[3/4] w-full text-xl" />
-          <StatusTag status={statusOf(show, today)} cancelled={!!show.cancelFrom} className="absolute left-2 top-2" />
+          <StatusTag status={statusOf(show, today)} className="absolute left-2 top-2" />
         </div>
         <h3 className="mt-2 font-bold leading-snug group-hover:text-brand">{show.title}</h3>
         <p className="text-xs text-mute">{show.genre} · {period(show)}</p>

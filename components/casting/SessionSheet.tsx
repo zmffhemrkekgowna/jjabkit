@@ -60,6 +60,7 @@ export default function SessionSheet({ idx, date, focusId, sel, only, toggle, on
                   {s.curtain && <CurtainTag />}
                   {ok && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-onbrand">{favMode ? "관심 배우 출연" : "선택 조건 일치"}</span>}
                 </div>
+                {s.cancelled && s.cancelNote && <p className="jjk-cancel-box mb-2 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm">{s.cancelNote}</p>}
                 <ul className="grid gap-1">
                   {castRows(idx, s).map(({ key, role, a, from }) => {
                     const on = selC.has(a.id);
