@@ -1,5 +1,6 @@
 import type { Session, Show } from "@/types/show";
 import { isHex6 } from "./color";
+import { castIds } from "./multiCast";
 
 export interface MyItem { show: Show; session: Session; hit: string[] }
 export interface Appearance { show: Show; roleName: string; count: number }
@@ -15,7 +16,7 @@ export function buildMySchedule(shows: Show[], names: Set<string>): MyItem[] {
     show.roles.forEach((r) => r.actors.forEach((a) => nameOf.set(a.id, a.n)));
     for (const session of show.sessions) {
       const hit = show.roles
-        .map((r) => nameOf.get(session.cast[r.id]))
+        .flatMap((r) => castIds(session, r.id).map((id) => nameOf.get(id)))
         .filter((n): n is string => !!n && names.has(n));
       if (hit.length > 0) items.push({ show, session, hit });
     }
@@ -34,7 +35,7 @@ export function appearancesOf(shows: Show[], name: string): Appearance[] {
     }
     return show.roles.flatMap((r) =>
       r.actors.filter((a) => a.n === name).map((a) => ({
-        show, roleName: r.name, count: show.sessions.filter((s) => s.cast[r.id] === a.id).length,
+        show, roleName: r.name, count: show.sessions.filter((s) => castIds(s, r.id).includes(a.id)).length,
       })));
   });
 }

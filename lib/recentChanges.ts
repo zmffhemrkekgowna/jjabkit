@@ -7,7 +7,7 @@ export interface RecentChangeGroup { showId: string; title: string; registered: 
 
 /** DB 응답 한 줄(cast_changes + 회차·공연·배역). */
 export interface RecentChangeRow {
-  id: string; role_id: string; from_name: string; to_member_id: string | null; to_name: string; created_at: string;
+  id: string; role_id: string; from_member_id?: string | null; from_name: string; to_member_id: string | null; to_name: string; created_at: string;
   roles: { name: string; short_name: string } | null;
   sessions: {
     show_id: string; is_cancelled?: boolean; starts_on: string; starts_at: string;
@@ -16,7 +16,7 @@ export interface RecentChangeRow {
   } | null;
 }
 
-const COLS = "id,role_id,from_name,to_member_id,to_name,created_at,roles(name,short_name),sessions!inner(show_id,starts_on,starts_at,is_cancelled,shows(title),session_cast(role_id,cast_member_id))";
+const COLS = "id,role_id,from_member_id,from_name,to_member_id,to_name,created_at,roles(name,short_name),sessions!inner(show_id,starts_on,starts_at,is_cancelled,shows(title),session_cast(role_id,cast_member_id))";
 
 /**
  * 오늘 이후 회차의 변경만 공연별로 묶어요. 최근에 등록한 공연이 위, 공연 안에서는 가까운 회차가 위예요.
@@ -29,6 +29,9 @@ export function groupRecentChanges(rows: RecentChangeRow[], today: string): Rece
     if (!s || !s.shows || !r.to_member_id || s.starts_on < today) continue;
     if (s.is_cancelled) continue; // 취소된 회차의 배우 변경은 알리지 않아요
     if ((s.session_cast ?? []).some((c) => c.role_id === r.role_id && c.cast_member_id === r.to_member_id)) continue;
+    // 한 배역에 여러 명인 회차인데 변경 전 배우가 명단에 없으면, 달력에도 덧씌우지 않으니 빼요
+    const same = (s.session_cast ?? []).filter((c) => c.role_id === r.role_id && c.cast_member_id);
+    if (same.length > 1 && !same.some((c) => c.cast_member_id === r.from_member_id)) continue;
     const g = by.get(s.show_id) ?? { showId: s.show_id, title: s.shows.title.trim(), registered: "", items: [] };
     if (!g.registered || Date.parse(r.created_at) > Date.parse(g.registered)) g.registered = r.created_at;
     g.items.push({ id: r.id, date: s.starts_on, time: s.starts_at.slice(0, 5), role: r.roles?.short_name || r.roles?.name || "", from: r.from_name || "미정", to: r.to_name });

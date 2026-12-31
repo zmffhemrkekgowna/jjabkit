@@ -1,4 +1,5 @@
 import type { Show } from "@/types/show";
+import { castIds } from "./multiCast";
 
 /** 배우 이름 일괄 변경의 화면 계산(미리보기)과, 각자 브라우저의 '관심 배우' 이어붙이기. DB 변경은 lib/db/actorRename.ts 가 해요. */
 
@@ -20,7 +21,7 @@ export function actorStats(shows: Show[]): { name: string; members: number; show
   for (const s of shows) for (const r of s.roles) for (const a of r.actors) {
     const e = m.get(a.n) ?? { members: 0, shows: new Set<string>(), sessions: 0 };
     e.members++; e.shows.add(s.id);
-    e.sessions += s.sessions.filter((x) => x.cast[r.id] === a.id).length;
+    e.sessions += s.sessions.filter((x) => castIds(x, r.id).includes(a.id)).length;
     m.set(a.n, e);
   }
   return [...m].map(([name, e]) => ({ name, members: e.members, shows: e.shows.size, sessions: e.sessions })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -35,7 +36,7 @@ export function previewRename(shows: Show[], oldName: string, newName: string): 
       const olds = r.actors.filter((a) => a.n === o);
       if (olds.length === 0) { if (n && r.actors.some((a) => a.n === n)) out.newExists = true; continue; }
       roles.push(r.name); out.members += olds.length;
-      for (const a of olds) sess += s.sessions.filter((x) => x.cast[r.id] === a.id).length;
+      for (const a of olds) sess += s.sessions.filter((x) => castIds(x, r.id).includes(a.id)).length;
       if (n && r.actors.some((a) => a.n === n)) { out.merges.push({ showTitle: s.title, role: r.name }); out.newExists = true; }
     }
     if (roles.length) { out.shows.push({ id: s.id, title: s.title, start: s.start, end: s.end, roles, sessions: sess }); out.sessions += sess; }

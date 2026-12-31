@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Pencil, Search, Trash2, X } from "lucide-react";
 import type { Show } from "@/types/show";
 import { DOW, fromKey, toKey } from "@/lib/casting";
+import { castIds } from "@/lib/multiCast";
 import { STATUS_LABEL, isClosingSoon, statusOf } from "@/lib/status";
 import { StatusTag } from "@/components/ui/Tags";
 import { useTodayKST } from "@/lib/useToday";
@@ -31,6 +32,7 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
   const [sessionId, setSessionId] = useState("");
   const [roleId, setRoleId] = useState("");
   const [toId, setToId] = useState("");
+  const [fromPick, setFromPick] = useState(""); // 한 배역에 여러 명인 회차에서 고른 '변경 전 배우'
   const [busy, setBusy] = useState(false);
   const [listShow, setListShow] = useState(""); // 목록 공연 거르기('' = 전체)
   const [showPast, setShowPast] = useState(false);
@@ -51,15 +53,17 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
   const sessionsOn = useMemo(() => (show ? show.sessions.filter((s) => s.date === date).sort((a, b) => a.time.localeCompare(b.time)) : []), [show, date]);
   const session = sessionsOn.find((s) => s.id === sessionId);
   const role = show?.roles.find((r) => r.id === roleId);
-  const fromId = session && role ? session.cast[role.id] ?? "" : "";
+  const curIds = session && role ? castIds(session, role.id) : [];
+  const many = curIds.length > 1;
+  const fromId = many ? (curIds.includes(fromPick) ? fromPick : "") : curIds[0] ?? "";
   const fromName = role?.actors.find((a) => a.id === fromId)?.n ?? "미정";
-  const toOpts = role ? role.actors.filter((a) => a.id !== fromId) : [];
+  const toOpts = role ? role.actors.filter((a) => !curIds.includes(a.id)) : [];
   const toName = role?.actors.find((a) => a.id === toId)?.n ?? "";
-  const dup = rows?.find((c) => c.session_id === sessionId && c.role_id === roleId && c.id !== editId);
-  const problem = !show ? "공연을 고르세요." : !session ? "날짜와 회차를 고르세요." : !role ? "배역을 고르세요." : !toName ? "바뀐 배우를 고르세요."
-    : dup ? "이 회차·배역에는 이미 등록된 변경이 있어요. 아래 목록에서 수정하세요." : "";
+  const dup = rows?.find((c) => c.session_id === sessionId && c.role_id === roleId && c.id !== editId && (!many || c.from_member_id === fromId || c.to_member_id === toId));
+  const problem = !show ? "공연을 고르세요." : !session ? "날짜와 회차를 고르세요." : !role ? "배역을 고르세요." : many && !fromId ? "여러 명 중 바뀌는 배우(변경 전)를 고르세요." : !toName ? "바뀐 배우를 고르세요."
+    : dup ? many ? "이 배우의 변경이 이미 있거나, 바뀐 배우가 다른 변경에 이미 쓰였어요. 아래 목록에서 수정하세요." : "이 회차·배역에는 이미 등록된 변경이 있어요. 아래 목록에서 수정하세요." : "";
 
-  const reset = () => { setEditId(null); setDate(""); setSessionId(""); setRoleId(""); setToId(""); };
+  const reset = () => { setEditId(null); setDate(""); setSessionId(""); setRoleId(""); setToId(""); setFromPick(""); };
   const pickShow = (id: string) => { setShowId(id); reset(); };
   const pickDate = (d: string) => {
     setDate(d); setToId("");
@@ -102,7 +106,7 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
     const sh = shows.find((s) => s.sessions.some((x) => x.id === c.session_id));
     const se = sh?.sessions.find((x) => x.id === c.session_id);
     if (!sh || !se) return;
-    setShowId(sh.id); setQuery(""); setMonth(se.date.slice(0, 7)); setDate(se.date); setSessionId(se.id); setRoleId(c.role_id); setToId(c.to_member_id ?? ""); setEditId(c.id);
+    setShowId(sh.id); setQuery(""); setMonth(se.date.slice(0, 7)); setDate(se.date); setSessionId(se.id); setRoleId(c.role_id); setToId(c.to_member_id ?? ""); setFromPick(c.from_member_id ?? ""); setEditId(c.id);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -225,7 +229,7 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
             <p className="text-xs font-medium text-mute">③ 회차·시간 <span className="font-normal">({dayLabel(date)})</span></p>
             <div className="flex flex-wrap gap-2" data-testid="time-chips">
               {sessionsOn.map((x) => (
-                <button key={x.id} onClick={() => { setSessionId(x.id); setToId(""); }} disabled={!!editId} aria-pressed={x.id === sessionId}
+                <button key={x.id} onClick={() => { setSessionId(x.id); setToId(""); setFromPick(""); }} disabled={!!editId} aria-pressed={x.id === sessionId}
                   className={`min-h-[44px] rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors sm:min-h-[38px] disabled:cursor-not-allowed disabled:opacity-40 ${x.id === sessionId ? "border-brand bg-brand font-bold text-onbrand" : "border-line bg-card text-ink hover:border-brand hover:text-brand"}`}>{x.time}</button>
               ))}
             </div>
@@ -238,7 +242,7 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
             <p className="text-xs font-medium text-mute">④ 배역</p>
             <div className="flex flex-wrap gap-2" data-testid="role-chips">
               {(show?.roles ?? []).map((r) => (
-                <button key={r.id} onClick={() => { setRoleId(r.id); setToId(""); }} disabled={!!editId} aria-pressed={r.id === roleId}
+                <button key={r.id} onClick={() => { setRoleId(r.id); setToId(""); setFromPick(""); }} disabled={!!editId} aria-pressed={r.id === roleId}
                   className={`min-h-[44px] rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors sm:min-h-[38px] disabled:cursor-not-allowed disabled:opacity-40 ${r.id === roleId ? "border-brand bg-brand font-bold text-onbrand" : "border-line bg-card text-ink hover:border-brand hover:text-brand"}`}>
                   {r.name}{roleHasChange(r.id) && <span className={r.id === roleId ? "" : "jjk-change"}> · 변경됨</span>}
                 </button>
@@ -249,8 +253,13 @@ export default function CastChangesAdmin({ shows }: { shows: Show[] }) {
 
         {role && session && (
         <div className="mt-4 grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
-          <Fld label="⑤ 변경 전 배우 (원래 캐스팅, 자동)">
-            <span className={`${inp} block bg-bg text-mute`} data-testid="from-name">{role && session ? fromName : "—"}</span>
+          <Fld label={many ? "⑤ 변경 전 배우 (함께 출연하는 배우 중 선택)" : "⑤ 변경 전 배우 (원래 캐스팅, 자동)"}>
+            {many ? (
+              <select value={fromId} onChange={(e) => setFromPick(e.target.value)} className={inp} aria-label="변경 전 배우">
+                <option value="">배우 선택</option>
+                {curIds.map((id) => <option key={id} value={id}>{role.actors.find((a) => a.id === id)?.n ?? "미정"}</option>)}
+              </select>
+            ) : <span className={`${inp} block bg-bg text-mute`} data-testid="from-name">{fromName}</span>}
           </Fld>
           <ArrowRight aria-hidden size={18} className="hidden text-mute sm:mb-2.5 sm:block" />
           <Fld label="⑥ 변경 후 배우">

@@ -2,6 +2,7 @@ import type { Session, Show } from "@/types/show";
 import type { EventItem } from "@/types/event";
 import { addDays, fromKey, toKey } from "./casting";
 import { eventsForDate } from "./eventScope";
+import { castIds } from "./multiCast";
 
 export const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 /** 'YYYY-MM-DD' 모양이면서 실제로 있는 날짜인지 */
@@ -13,9 +14,8 @@ export const NO_CAST = "캐스트 정보 없음";
 /** 이 회차에 실제로 연결된 배우를 배역 순서대로. 정해진 배우가 없으면 빈 목록이에요. */
 export function castNames(show: Show, s: Session): string[] {
   const out: string[] = [];
-  for (const r of show.roles) {
-    const id = s.cast[r.id];
-    const a = id ? r.actors.find((x) => x.id === id) : undefined;
+  for (const r of show.roles) for (const id of castIds(s, r.id)) {
+    const a = r.actors.find((x) => x.id === id);
     if (a) out.push(a.n);
   }
   return out;

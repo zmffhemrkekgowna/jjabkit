@@ -1,3 +1,4 @@
+import { castIds } from "./multiCast";
 import type { Session, Show } from "@/types/show";
 import { todayKST } from "./period";
 
@@ -39,7 +40,7 @@ export interface IcsItem { show: Show; session: Session; hit?: string[] }
 
 export function castNames(show: Show, s: Session): string[] {
   const byId = new Map(show.roles.flatMap((r) => r.actors.map((a) => [a.id, a.n] as const)));
-  return show.roles.map((r) => byId.get(s.cast[r.id])).filter((n): n is string => !!n);
+  return show.roles.flatMap((r) => castIds(s, r.id).map((id) => byId.get(id))).filter((n): n is string => !!n);
 }
 
 export function buildIcs(items: IcsItem[], now = new Date(), calName = "JJabKit 내 일정"): string {

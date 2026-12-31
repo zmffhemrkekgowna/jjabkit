@@ -1,6 +1,7 @@
 import { isHex6 } from "./color";
 import type { Genre, Show } from "@/types/show";
 import { statusOf } from "./status";
+import { castIds } from "./multiCast";
 
 /** 백업 파일의 status 값은 예전 형식(v1)을 그대로 써요. 실제 상태는 날짜로 계산하므로 참고용이에요. */
 type Status = "running" | "upcoming";
@@ -15,7 +16,8 @@ export const BACKUP_VERSION = 1;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const LIMITS = { shows: 200, roles: 20, actors: 50, sessions: 2000, text: 200, url: 2000 } as const;
 
-export interface BackupSession { date: string; time: string; curtain: boolean; timesale: boolean; cast: Record<string, string> }
+/** cast: 배역 이름 → 배우 이름. 한 배역에 여러 명인 회차(DB 0024)만 이름 배열이에요. */
+export interface BackupSession { date: string; time: string; curtain: boolean; timesale: boolean; cast: Record<string, string | string[]> }
 export interface BackupRole { name: string; short: string; actors: string[] }
 export interface BackupShow {
   title: string; genre: Genre; status: Status; start: string; end: string; venue: string; region: string;
@@ -40,7 +42,7 @@ export function buildBackup(shows: Show[], now = new Date()): BackupFile {
           .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
           .map((x) => ({
             date: x.date, time: x.time, curtain: x.curtain, timesale: x.timesale,
-            cast: Object.fromEntries(s.roles.map((r) => [r.name, actorName.get(x.cast[r.id]) ?? ""])),
+            cast: Object.fromEntries(s.roles.map((r) => { const n = castIds(x, r.id).map((id) => actorName.get(id) ?? "").filter(Boolean); return [r.name, n.length > 1 ? n : n[0] ?? ""]; })),
           })),
       };
     }),
@@ -152,10 +154,18 @@ export function parseBackup(text: string): ParseResult {
         if (time && !TIME.test(time)) err(sw, `시간 형식이 잘못됐어요(HH:mm): ${time}`);
         if (date && time) { const k = `${date} ${time}`; if (seen.has(k)) err(sw, `같은 날짜·시간의 회차가 겹쳐요: ${k}`); seen.add(k); }
         for (const f of ["curtain", "timesale"] as const) if (ss[f] !== undefined && typeof ss[f] !== "boolean") err(sw, `${f}은(는) true/false여야 해요.`);
-        const cast: Record<string, string> = {};
+        const cast: BackupSession["cast"] = {};
         if (ss.cast !== undefined && !isObj(ss.cast)) err(sw, "출연진(cast) 형식이 잘못됐어요.");
         else if (isObj(ss.cast)) {
           for (const [role, actor] of Object.entries(ss.cast)) {
+            if (Array.isArray(actor)) { // 한 배역에 여러 명
+              const set = actorsByRole.get(role);
+              if (!set) { err(sw, `없는 배역이에요: ${role}`); continue; }
+              const bad = actor.find((a) => typeof a !== "string" || !set.has(a));
+              if (bad !== undefined) { err(sw, `'${role}' 배역에 없는 배우예요: ${String(bad)}`); continue; }
+              if (new Set(actor).size < actor.length) { err(sw, `'${role}' 배역에 같은 배우가 두 번 있어요.`); continue; }
+              cast[role] = actor as string[]; continue;
+            }
             if (typeof actor !== "string") { err(sw, `'${role}' 배역의 배우는 글자여야 해요.`); continue; }
             const set = actorsByRole.get(role);
             if (!set) { err(sw, `없는 배역이에요: ${role}`); continue; }
