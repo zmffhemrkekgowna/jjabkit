@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, List, Plus, Trash2 } from "lucide-react";
 import type { Role, Session, SessionInput, Show } from "@/types/show";
 import { bulkUpdateSessions, deleteSessions, restoreNote, restoreSessions, saveSession } from "@/lib/db/shows";
@@ -8,6 +8,8 @@ import { bySlot, planTimeChange } from "@/lib/bulkSessions";
 import { useDirty } from "./dirty";
 import TimeInput from "./TimeInput";
 import CastField from "./CastField";
+import ExtraCast from "./ExtraCast";
+import { castIds, castPayload, isMulti, withCast, type CastPart } from "@/lib/multiCast";
 import { DOW, addDays, fmtDate, fromKey, toKey } from "@/lib/casting";
 import type { EventItem } from "@/types/event";
 import { weekBars } from "@/components/casting/MonthView";
@@ -20,9 +22,17 @@ import { planRepeat } from "@/lib/repeatSessions";
 import { Fld, Sec, btn, friendly, ghost, iconBtn, inp, showToast, undoAction, type Notify, type Run } from "./shared";
 
 /** 배역 하나의 배우 고르기. PC는 드롭다운, 모바일은 카드 + 아래에서 올라오는 선택 패널이에요(CastField). */
-const castSelect = (r: Role, value: string, onChange: (v: string) => void, compact = false) => (
-  <CastField key={r.id} role={r} value={value} onChange={onChange} compact={compact} />
-);
+const castSelect = (show: Show, r: Role, s: CastPart, onChange: (next: CastPart) => void, compact = false) => {
+  // 첫 배우를 바꾸면 함께 출연하는 나머지는 그대로 둬요. 콘서트는 출연 칸마다 1명이라 '배우 추가'가 없어요.
+  const main = (v: string) => { const placed = placeActor(show, s.cast, r.id, v); onChange(show.genre === "콘서트" ? { cast: placed } : withCast({ cast: placed, more: s.more }, r.id, [v, ...(s.more?.[r.id] ?? [])])); };
+  const field = <CastField role={r} value={s.cast[r.id] ?? ""} onChange={main} compact={compact} />;
+  if (show.genre === "콘서트") return <Fragment key={r.id}>{field}</Fragment>;
+  return (
+    <div key={r.id} className={`min-w-0 ${compact ? "sm:min-w-[11rem] sm:flex-1" : ""}`}>
+      <ExtraCast role={r} ids={castIds(s, r.id)} onChange={(ids) => onChange(withCast(s, r.id, ids))}>{field}</ExtraCast>
+    </div>
+  );
+};
 
 /**
  * 새 회차 입력 칸에 보이는(저장될) 캐스팅. 직접 고른 슬롯(picked)은 그대로 두고, 나머지 슬롯은
@@ -60,7 +70,7 @@ const placeActor = (show: Show, cast: Record<string, string>, roleId: string, ac
 };
 
 const caption = (show: Show, s: Session) => {
-  const nm = show.roles.map((r) => r.actors.find((a) => a.id === s.cast[r.id])?.n ?? "미정");
+  const nm = show.roles.map((r) => castIds(s, r.id).map((id) => r.actors.find((a) => a.id === id)?.n ?? "미정").join("·") || "미정");
   return `${s.date.slice(5).replace("-", "/")}(${DOW[fromKey(s.date).getDay()]}) ${s.time} · ${nm.join("/")}`;
 };
 
@@ -71,7 +81,7 @@ function SessionRow({ show, s, run, picked, onPick }: { show: Show; s: Session; 
 
   // 커튼콜·타임세일 값은 이 화면에서 바꾸지 않아요. 저장할 때 기존 값을 그대로 보내 지워지지 않게 해요.
   const save = (patch: Partial<SessionInput>) =>
-    run((db) => saveSession(db, show.id, { date: s.date, time: s.time, cast: s.cast, curtain: s.curtain, timesale: s.timesale, ...patch }, s.id));
+    run((db) => saveSession(db, show.id, { date: s.date, time: s.time, cast: s.cast, more: s.more, curtain: s.curtain, timesale: s.timesale, ...patch }, s.id));
   const commitDateTime = () => { if (dt.date && dt.time && (dt.date !== s.date || dt.time !== s.time)) save(dt); };
   const commitRef = useRef(commitDateTime); commitRef.current = commitDateTime; // 입력칸이 방금 정리한 값으로 저장하도록 렌더 뒤에 호출해요
   const del = () => run((db) => deleteSessions(db, show.id, [s.id]), "회차가 삭제되었습니다.", () => run((db) => restoreSessions(db, show.id, [s]), (r) => `삭제한 회차를 되살렸어요. ${restoreNote(r)}`.trim()));
@@ -90,7 +100,7 @@ function SessionRow({ show, s, run, picked, onPick }: { show: Show; s: Session; 
         <div className="min-w-0 border-t border-line pt-3 sm:flex-1 sm:border-0 sm:p-0">
           <p className="mb-2 text-xs font-bold text-mute sm:hidden">캐스팅 <span className="font-normal">· 배우를 고르면 바로 저장돼요</span></p>
           <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1.5">
-            {show.roles.map((r) => castSelect(r, s.cast[r.id] ?? "", (v) => save({ cast: placeActor(show, s.cast, r.id, v) }), true))}
+            {show.roles.map((r) => castSelect(show, r, s, (next) => save({ more: undefined, ...next }), true))}
           </div>
         </div>
         {/* 3) 삭제: 모바일에서는 글자가 있는 붉은 버튼으로, 배우 선택과 구분해요 */}
@@ -118,18 +128,18 @@ function BulkBar({ show, chosen, run, clear }: { show: Show; chosen: Session[]; 
     if (items.length === 0) { showToast(extra || "바꿀 회차가 없어요.", "error"); return; }
     setBusy(true);
     const prev = items.map((s) => ({ ...s, cast: { ...s.cast } }));
-    const ok = await run((db) => bulkUpdateSessions(db, show.id, items.map((s) => { const n = next(s); return { id: s.id, date: n.date, time: n.time, curtain: n.curtain, timesale: n.timesale, cast: n.cast }; })));
+    const ok = await run((db) => bulkUpdateSessions(db, show.id, items.map((s) => { const n = next(s); return { id: s.id, date: n.date, time: n.time, curtain: n.curtain, timesale: n.timesale, cast: castPayload(n) }; })));
     setBusy(false);
     if (!ok) return; // 실패하면 run이 이유를 알려 주고, DB에는 아무것도 바뀌지 않았어요
-    const undo = () => run((db) => bulkUpdateSessions(db, show.id, prev.map((p) => ({ id: p.id, date: p.date, time: p.time, curtain: p.curtain, timesale: p.timesale, cast: p.cast }))), "바꾸기 전으로 되돌렸어요.");
+    const undo = () => run((db) => bulkUpdateSessions(db, show.id, prev.map((p) => ({ id: p.id, date: p.date, time: p.time, curtain: p.curtain, timesale: p.timesale, cast: castPayload(p) }))), "바꾸기 전으로 되돌렸어요.");
     showToast(`${what} ${items.length}개를 바꿨어요.${extra ? ` ${extra}` : ""}`, "ok", undoAction(undo));
   };
-  const base = (s: Session) => ({ date: s.date, time: s.time, cast: s.cast, curtain: s.curtain, timesale: s.timesale });
+  const base = (s: Session) => ({ date: s.date, time: s.time, cast: s.cast, more: s.more, curtain: s.curtain, timesale: s.timesale });
 
-  const applyActor = () => role && edit(chosen, (s) => ({ ...base(s), cast: { ...s.cast, [role.id]: actorId } }), `'${role.name}' 배우 ${actorId ? role.actors.find((a) => a.id === actorId)?.n ?? "" : "미정"} 배정`);
+  const applyActor = () => role && edit(chosen, (s) => ({ ...base(s), ...withCast(s, role.id, [actorId]) }), `'${role.name}' 배우 ${actorId ? role.actors.find((a) => a.id === actorId)?.n ?? "" : "미정"} 배정`);
   const copyCast = () => {
     const src = show.sessions.find((x) => x.id === srcId); if (!src) return;
-    edit(chosen.filter((s) => s.id !== src.id), (s) => ({ ...base(s), cast: { ...Object.fromEntries(show.roles.map((r) => [r.id, src.cast[r.id] ?? ""])) } }), "캐스팅 복사");
+    edit(chosen.filter((s) => s.id !== src.id), (s) => ({ ...base(s), cast: { ...Object.fromEntries(show.roles.map((r) => [r.id, src.cast[r.id] ?? ""])) }, more: src.more }), "캐스팅 복사");
   };
   const changeTime = () => {
     const p = planTimeChange(chosen, show.sessions, time);
@@ -193,7 +203,7 @@ function BulkBar({ show, chosen, run, clear }: { show: Show; chosen: Session[]; 
   );
 }
 
-const BLANK = { date: "", time: "19:30", curtain: false, timesale: false, cast: {} as Record<string, string> };
+const BLANK = { date: "", time: "19:30", curtain: false, timesale: false, cast: {} as Record<string, string>, more: {} as Record<string, string[]> };
 const monthOf = (k: string) => { const d = fromKey(k); return new Date(d.getFullYear(), d.getMonth(), 1); };
 
 /** 등록된 회차를 달력으로 보여줘요. 날짜를 누르면 그 날의 회차를 아래에서 고칠 수 있어요. */
@@ -237,7 +247,7 @@ function SessionsCalendar({ show, events, cursor, sel, onSel, onMonth }: { show:
                         className={`flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 p-0.5 text-left sm:min-h-[5rem] sm:gap-1 sm:p-1 ${on ? "relative z-10 bg-hit ring-2 ring-inset ring-[var(--brand)]" : inM ? "bg-card hover:bg-hit" : "bg-bg hover:bg-hit"}`}>
                         <span className={`flex h-5 shrink-0 items-center px-0.5 text-[11px] tabular-nums sm:text-xs ${!inM ? "opacity-30" : day.getDay() === 0 ? "text-brand" : ""}`}>{day.getDate()}</span>
                         {lanes > 0 && <span aria-hidden style={{ height: `calc(${lanes} * var(--lane))` }} className="block shrink-0" />}
-                        {list.map((x) => <SlotCard key={x.id} as="span" color={showColor(show)} time={x.time} all={show.roles.map((r) => nameOf(r, x.cast[r.id]))} />)}
+                        {list.map((x) => <SlotCard key={x.id} as="span" color={showColor(show)} time={x.time} all={show.roles.flatMap((r) => { const ids = castIds(x, r.id); return ids.length ? ids.map((id) => nameOf(r, id)) : isMulti(x) ? [] : ["미정"]; })} />)}
                       </button>
                     );
                   })}
@@ -287,7 +297,7 @@ export default function SessionsEditor({ show, events = [], run, notify }: { sho
   const add = async () => {
     if (!date || !dd.time) { notify("날짜와 시간을 입력해 주세요."); showToast("날짜와 시간을 입력해 주세요.", "error"); return; }
     const cast = effectiveCast(show, dd.cast);
-    const ok = await run((db) => saveSession(db, show.id, { date, time: dd.time, cast, curtain: dd.curtain, timesale: dd.timesale }), `회차가 추가되었습니다. (${date} ${dd.time})`);
+    const ok = await run((db) => saveSession(db, show.id, { date, time: dd.time, cast, more: dd.more, curtain: dd.curtain, timesale: dd.timesale }), `회차가 추가되었습니다. (${date} ${dd.time})`);
     if (ok) { setCursor(monthOf(date)); setSel(date); }
   };
 
@@ -374,7 +384,7 @@ export default function SessionsEditor({ show, events = [], run, notify }: { sho
         <div className="grid gap-2 sm:grid-cols-2">
           <Fld label="날짜"><input type="date" value={date} onChange={(e) => setDd({ ...dd, date: e.target.value })} className={inp} /></Fld>
           <Fld label="회차 시간"><TimeInput value={dd.time} onChange={(v) => setDd((d) => ({ ...d, time: v }))} label="회차 시간" /></Fld>
-          {(() => { const eff = effectiveCast(show, dd.cast); return show.roles.map((r) => castSelect(r, eff[r.id] ?? "", (v) => setDd({ ...dd, cast: placeActor(show, eff, r.id, v) }))); })()}
+          {(() => { const eff = effectiveCast(show, dd.cast); return show.roles.map((r) => castSelect(show, r, { cast: eff, more: dd.more }, (next) => setDd({ ...dd, cast: next.cast, more: next.more ?? {} }))); })()}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-4">
           <button onClick={add} className={`${btn} ml-auto`}><Plus size={14} aria-hidden />회차 추가</button>

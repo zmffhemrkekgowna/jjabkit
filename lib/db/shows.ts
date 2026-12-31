@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DbError } from "./errors";
 import { saveSessionCancel } from "./sessionCancel";
 import { applyCastChanges, fetchCastChangesForShows } from "./castChanges";
+import { castFromRows, castPayload } from "@/lib/multiCast";
 import type { Genre, Session, SessionInput, Show, ShowPatch } from "@/types/show";
 
 const SELECT_BASE = `
@@ -74,7 +75,7 @@ function toShow(r: ShowRow): Show {
       time: s.starts_at.slice(0, 5), // 'HH:MM:SS' -> 'HH:MM'
       curtain: s.is_curtain_call,
       timesale: s.is_time_sale,
-      cast: Object.fromEntries((s.session_cast ?? []).map((c) => [c.role_id, c.cast_member_id ?? ""])),
+      ...castFromRows(s.session_cast ?? []),
       ...(s.is_cancelled ? { cancelled: true, cancelNote: s.cancel_note ?? "" } : {}),
     })),
   };
@@ -99,19 +100,22 @@ function asShowRows(data: unknown): ShowRow[] {
 }
 
 /* ---------- 조회 (사용자 화면) ---------- */
-async function select<T>(build: (cols: string) => PromiseLike<{ data: T; error: { message: string } | null }>, light = false): Promise<T> {
+/** 한 배역에 여러 명인 회차(0024)의 배우 순서. 칸을 따로 받지 않고 정렬만 해서, 읽는 데이터 양은 그대로예요. */
+const SLOT_ORDER = ["slot", { referencedTable: "sessions.session_cast", ascending: true }] as const;
+async function select<T>(build: (cols: string, sorted: boolean) => PromiseLike<{ data: T; error: { message: string } | null }>, light = false): Promise<T> {
   // 새 칸이 아직 없는 DB(0023·0020·0009 미실행)에서도 공연이 보이도록, 칸이 없다는 오류면 한 단계씩 빼고 다시 읽어요.
   const c = (cols: string) => (light ? lite(cols) : cols);
-  let r = await build(c(SELECT_ALL));
-  if (r.error && /is_cancelled|cancel_note/i.test(r.error.message)) r = await build(c(SELECT_FULL));
-  if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(c(SELECT));
-  if (r.error && /schedule_color/i.test(r.error.message)) return run(build(c(SELECT_BASE)));
+  let r = await build(c(SELECT_ALL), !light);
+  if (r.error && !light && /slot/i.test(r.error.message)) r = await build(c(SELECT_ALL), false); // 0024 미실행 DB
+  if (r.error && /is_cancelled|cancel_note/i.test(r.error.message)) r = await build(c(SELECT_FULL), false);
+  if (r.error && /schedule_updated_at/i.test(r.error.message)) r = await build(c(SELECT), false);
+  if (r.error && /schedule_color/i.test(r.error.message)) return run(build(c(SELECT_BASE), false));
   if (r.error) throw new Error(r.error.message);
   return r.data;
 }
 
 export async function fetchShows(db: SupabaseClient): Promise<Show[]> {
-  const rows = await select((c) => db.from("shows").select(c).order("start_date", { ascending: true }));
+  const rows = await select((c, sorted) => { const q = db.from("shows").select(c).order("start_date", { ascending: true }); return sorted ? q.order(...SLOT_ORDER) : q; });
   return asShowRows(rows).map(toShow);
 }
 
@@ -122,7 +126,7 @@ export async function fetchShowsLite(db: SupabaseClient): Promise<Show[]> {
 }
 
 export async function fetchShow(db: SupabaseClient, id: string): Promise<Show | null> {
-  const row = await select((c) => db.from("shows").select(c).eq("id", id).maybeSingle());
+  const row = await select((c, sorted) => { const q = db.from("shows").select(c).eq("id", id); return (sorted ? q.order(...SLOT_ORDER) : q).maybeSingle(); });
   if (!row) return null;
   return toShow(asShowRows([row])[0]);
 }
@@ -183,7 +187,7 @@ export async function saveSession(db: SupabaseClient, showId: string, s: Session
   return (await run(
     db.rpc("save_session", {
       p_id: id ?? null, p_show_id: showId, p_date: s.date, p_time: s.time,
-      p_curtain: s.curtain, p_timesale: s.timesale, p_cast: s.cast,
+      p_curtain: s.curtain, p_timesale: s.timesale, p_cast: castPayload(s),
     })
   )) as string;
 }
@@ -193,7 +197,7 @@ export async function deleteSessions(db: SupabaseClient, showId: string, ids: st
 }
 
 /** 여러 회차를 한 번에 수정해요(하나라도 실패하면 전부 취소). cast를 주면 그 회차의 캐스팅을 통째로 바꾸고, 안 주면 캐스팅은 그대로예요. */
-export interface SessionChange { id: string; date: string; time: string; curtain?: boolean; timesale?: boolean; cast?: Record<string, string> }
+export interface SessionChange { id: string; date: string; time: string; curtain?: boolean; timesale?: boolean; cast?: Record<string, string | string[]> }
 export async function bulkUpdateSessions(db: SupabaseClient, showId: string, items: SessionChange[]): Promise<number> {
   return Number(await run(db.rpc("bulk_update_sessions", { p_show_id: showId, p_items: items })));
 }
@@ -213,7 +217,7 @@ export const restoreNote = (res: unknown) => {
 /** 삭제한 회차를 같은 id 그대로 되살려요(사용자의 '내 일정'이 끊기지 않게). 복구할 수 있는 배우는 그대로 복구하고, 사라진 배우의 배역만 '미정'이 돼요. */
 export async function restoreSessions(db: SupabaseClient, showId: string, sessions: Session[]): Promise<RestoreReport> {
   if (sessions.length === 0) return { uncast: 0, dropped: 0 };
-  const payload = sessions.map((s) => ({ id: s.id, date: s.date, time: s.time, curtain: s.curtain, timesale: s.timesale, cast: s.cast }));
+  const payload = sessions.map((s) => ({ id: s.id, date: s.date, time: s.time, curtain: s.curtain, timesale: s.timesale, cast: castPayload(s) }));
   const rep = reportOf(await run(db.rpc("restore_sessions", { p_show_id: showId, p_sessions: payload })));
   // 취소돼 있던 회차(0023)는 되살린 뒤에도 취소 상태 그대로 둬요(DB 함수는 이 칸을 몰라요).
   for (const s of sessions) if (s.cancelled) await saveSessionCancel(db, s.id, s.cancelNote ?? "");

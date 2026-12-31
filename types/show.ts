@@ -12,12 +12,14 @@ export interface Session {
   time: string; // HH:mm
   /** roleId -> castMemberId ('' 이면 미정) */
   cast: Record<string, string>;
+  /** 한 배역에 배우가 여러 명인 회차(DB 0024)에만 있어요: roleId -> 2번째 배우부터의 id. 읽을 때는 lib/multiCast.ts의 castIds를 쓰세요. */
+  more?: Record<string, string[]>;
   curtain: boolean;
   /** DB 열(is_time_sale)·백업 호환용. 화면에서는 쓰지 않고, 저장할 때 기존 값만 그대로 전달해요. */
   timesale: boolean;
   /**
-   * 캐스팅 변경(DB 0021)이 덧씌워진 배역: roleId -> 변경 전 배우 이름. 사용자 화면에서만 붙어요(lib/db/castChanges.ts).
-   * 이때 cast[roleId]는 이미 바뀐 배우 id예요. 관리자 화면·저장에는 절대 쓰지 않아요.
+   * 캐스팅 변경(DB 0021)이 덧씌워진 배우: 바뀐 배우 id -> 변경 전 배우 이름. 사용자 화면에서만 붙어요(lib/db/castChanges.ts).
+   * 이때 cast·more는 이미 바뀐 배우 id예요. 관리자 화면·저장에는 절대 쓰지 않아요.
    */
   changes?: Record<string, string>;
   /** 취소된 회차(DB 0023, 관리자 '공연 취소 관리'). 정상 회차에는 없어요. 회차 삭제와는 별개예요. */
@@ -59,6 +61,8 @@ export interface SessionInput {
   date: string;
   time: string;
   cast: Record<string, string>;
+  /** 함께 출연하는 나머지 배우(2번째부터). 없으면 배역마다 1명이에요. */
+  more?: Record<string, string[]>;
   curtain: boolean;
   /** DB 열(is_time_sale)·백업 호환용. 화면에서는 쓰지 않고, 저장할 때 기존 값만 그대로 전달해요. */
   timesale: boolean;

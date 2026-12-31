@@ -6,6 +6,7 @@ import type { Show } from "@/types/show";
 import type { EventItem } from "@/types/event";
 import { FileReadError, serialToParts, type SheetRow } from "./xlsxLite";
 import { linkProblem } from "./period";
+import { castIds } from "./multiCast";
 
 export const MAX_IMPORT_ROWS = 2000;
 export const SLOT_PREFIX = "출연진";
@@ -215,6 +216,13 @@ const periodText = (s: string, e: string) => (s || e ? `${s.replace(/-/g, ".")} 
 const normAge = (v: string) => (/^\d{1,2}$/.test(v) ? `만 ${v}세` : v);
 const normRun = (v: string) => (/^\d{1,3}$/.test(v) ? `${v}분` : v);
 
+/** 한 행의 (배역, 배우) 짝을 배역별로 모아요. 같은 배역이 여러 번 나오면 함께 출연하는 배우예요. */
+export function groupByRole(pairs: { role: string; actor: string }[]): { role: string; actors: string[] }[] {
+  const m = new Map<string, { role: string; actors: string[] }>();
+  for (const p of pairs) { const k = normKey(p.role), g = m.get(k); if (!g) m.set(k, { role: p.role, actors: [p.actor] }); else if (!g.actors.some((a) => normKey(a) === normKey(p.actor))) g.actors.push(p.actor); }
+  return [...m.values()];
+}
+
 export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions): Analysis {
   const out: AnalyzedRow[] = input.map((r) => ({
     id: r.id, n: r.n, raw: r, status: "new", errors: [], warns: [], notes: [], groupKey: "", title: r.title.trim(), date: "", time: "", cast: [], roleText: "",
@@ -246,7 +254,7 @@ export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions):
     let link = raw.link.trim();
     if (link && !validLink(link)) { e.push(`공지 링크는 http:// 또는 https://로 시작하는 주소여야 해요: '${raw.link.slice(0, 40)}'`); link = ""; }
     if (roles.length && actors.length) {
-      if (roles.length === 1 && actors.length > 1) e.push("배역 1개에 배우가 여러 명이에요 — 한 회차의 한 배역에는 배우 1명만 들어가요. 배역명을 배우 수만큼 쓰거나 배우를 줄여 주세요");
+      if (roles.length === 1 && actors.length > 1) e.push("배역 1개에 배우가 여러 명이에요 — 배역명을 배우 수만큼 적어 주세요. 같은 배역으로 함께 출연하는 회차면 배역명을 반복해 적어요(예: 아문, 아문, 아문)");
       else if (roles.length !== actors.length) e.push(`배역명(${roles.length}개)과 배우명(${actors.length}명)의 개수가 달라요`);
     }
     if (new Set(actors.map(normKey)).size < actors.length) e.push("같은 배우가 한 칸에 두 번 적혀 있어요");
@@ -301,19 +309,26 @@ export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions):
     // 엑셀에서 배역을 직접 적은 짝을 먼저 모아요
     const pairsOf = (r: AnalyzedRow) => { const p = parsed.get(r.id)!; return p.roles.length === p.actors.length ? p.actors.map((a, i) => ({ actor: a, role: p.roles[i] })) : null; };
     for (const r of rows) { if (r.errors.length) continue; const ps = pairsOf(r); if (ps) for (const x of ps) { roleNames.set(normKey(x.role), roleNames.get(normKey(x.role)) ?? x.role); addAR(x.actor, normKey(x.role)); } }
-    const used = new Map<string, Map<string, { actor: string; n: number }>>(); // 회차 → 배역 → 배우
+    const used = new Map<string, Map<string, { actors: string[]; n: number }>>(); // 회차 → 배역 → 배우(함께 출연하면 여러 명)
     const slotOf = new Map<string, string>(); // 배우 → 자동 배정한 '출연진 N'
     const sessKey = (r: AnalyzedRow) => `${r.date} ${r.time}`;
-    const register = (r: AnalyzedRow, pairs: { role: string; actor: string }[]): boolean => {
-      const u = used.get(sessKey(r)) ?? new Map<string, { actor: string; n: number }>(); used.set(sessKey(r), u);
+    const register = (r: AnalyzedRow, pairs: { role: string; actor: string }[], explicit: boolean): boolean => {
+      const u = used.get(sessKey(r)) ?? new Map<string, { actors: string[]; n: number }>(); used.set(sessKey(r), u);
       let ok = true;
-      // 한 행 안에서 같은 배역에 서로 다른 배우를 적은 경우(예: 배우명 '옥주현, 신영숙' / 배역명 '댄버스, 댄버스')도 같은 회차의 한 배역에는 1명만 가능해요
-      const inRowRole = new Map<string, string>();
-      for (const p of pairs) { const k = normKey(p.role); const prev = inRowRole.get(k); if (prev !== undefined && normKey(prev) !== normKey(p.actor)) { r.errors.push(`같은 행에서 '${p.role}' 배역에 배우가 2명('${prev}', '${p.actor}')이에요 — 한 회차의 한 배역에는 배우 1명만 가능해요. 회차(행)를 나눠 적어 주세요`); return false; } inRowRole.set(k, p.actor); }
-      for (const p of pairs) { const c = u.get(normKey(p.role)); if (c && normKey(c.actor) !== normKey(p.actor)) { r.errors.push(`같은 회차의 '${p.role}' 배역에 이미 '${c.actor}'(${c.n}행)가 있어요 — 한 회차의 한 배역에는 배우 1명만 가능해요`); ok = false; } }
+      const byRole = groupByRole(pairs);
+      // 한 행에 같은 배역명을 반복해 적으면(예: 배역명 '아문, 아문, 아문') 그 배우들이 함께 출연하는 회차예요(DB 0024).
+      // 배역명 없이 배우만 적었는데 같은 배역으로 추측된 경우는 실수일 수 있어서 막아요. 콘서트는 '출연진 N' 칸마다 한 명이라 반복할 수 없어요.
+      for (const x of byRole) if (x.actors.length > 1) {
+        const who = `같은 행에서 '${x.role}' 배역에 배우가 ${x.actors.length}명(${x.actors.join(", ")})`;
+        if (g.genre === "콘서트") { r.errors.push(`${who}이에요 — 콘서트는 출연 칸마다 1명만 들어가요. '출연진 1, 출연진 2…'처럼 나눠 적어 주세요`); return false; }
+        if (!explicit) { r.errors.push(`${who}이에요 — 함께 출연하는 회차면 배역명 칸에 배역을 배우 수만큼 반복해 적고(예: ${x.actors.map(() => x.role).join(", ")}), 아니면 회차(행)를 나눠 적어 주세요`); return false; }
+      }
+      const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((n) => b.some((m) => normKey(m) === normKey(n)));
+      for (const x of byRole) { const c = u.get(normKey(x.role)); if (c && !sameSet(c.actors, x.actors)) { r.errors.push(`같은 회차의 '${x.role}' 배역에 이미 '${c.actors.join(", ")}'(${c.n}행)가 있어요 — 함께 출연하는 배우라면 한 행에 모두 적어 주세요`); ok = false; } }
       if (!ok) return false;
       let allDup = true;
-      for (const p of pairs) { if (!u.has(normKey(p.role))) { u.set(normKey(p.role), { actor: p.actor, n: r.n }); allDup = false; } }
+      for (const x of byRole) { if (!u.has(normKey(x.role))) { u.set(normKey(x.role), { actors: x.actors, n: r.n }); allDup = false; } }
+      if (!allDup) for (const x of byRole) if (x.actors.length > 1) r.warns.push(`'${x.role}' 배역에 배우 ${x.actors.length}명이 함께 출연하는 회차로 등록돼요`);
       if (allDup) r.status = "dup";
       return true;
     };
@@ -331,7 +346,7 @@ export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions):
           else if (set && set.size > 1) bad.push(a);
           else {
             let slot = slotOf.get(ak);
-            const taken = (nm: string) => inRow.has(normKey(nm)) || (() => { const c = used.get(sessKey(r))?.get(normKey(nm)); return !!c && normKey(c.actor) !== ak; })();
+            const taken = (nm: string) => inRow.has(normKey(nm)) || (() => { const c = used.get(sessKey(r))?.get(normKey(nm)); return !!c && !c.actors.some((x) => normKey(x) === ak); })();
             const free = () => { let n = 1; while (taken(`${SLOT_PREFIX} ${n}`)) n++; return `${SLOT_PREFIX} ${n}`; };
             if (!slot) { slot = free(); slotOf.set(ak, slot); } else if (taken(slot)) slot = free();
             inRow.add(normKey(slot));
@@ -341,12 +356,12 @@ export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions):
         }
         if (bad.length) { r.errors.push(`${bad.map((a) => `'${a}'`).join(", ")}은(는) 이 공연의 여러 배역에 등록돼 있어요 — 배역명 칸에 어느 배역인지 적어 주세요`); continue; }
       }
-      if (!register(r, pairs)) continue;
+      if (!register(r, pairs, !!ps)) continue;
       r.cast = pairs; r.roleText = pairs.map((x) => x.role).join(", ");
       if (new Set(pairs.map((x) => normKey(x.actor))).size < pairs.length) r.errors.push("같은 배우가 한 행에 두 번 들어갔어요");
       // 같은 회차에서 한 배우가 두 배역이면 알려요
       const u = used.get(sessKey(r))!; const seen = new Map<string, string>();
-      for (const [rk, v] of u) { const ak = normKey(v.actor); if (seen.has(ak) && seen.get(ak) !== rk && pairs.some((x) => normKey(x.actor) === ak)) { r.warns.push(`'${v.actor}'이(가) 같은 회차에 두 배역으로 들어가요`); break; } seen.set(ak, rk); }
+      for (const [rk, name] of [...u].flatMap(([k, v]) => v.actors.map((x) => [k, x] as const))) { const ak = normKey(name); if (seen.has(ak) && seen.get(ak) !== rk && pairs.some((x) => normKey(x.actor) === ak)) { r.warns.push(`'${name}'이(가) 같은 회차에 두 배역으로 들어가요`); break; } seen.set(ak, rk); }
     }
 
     /* 4) 기존 회차와 비교 */
@@ -359,11 +374,11 @@ export function analyze(input: ImportRow[], shows: Show[], opt: AnalyzeOptions):
       r.status = "existing";
       if (!show) continue;
       const diffs: string[] = []; const adds: string[] = [];
-      for (const c of r.cast) {
+      for (const c of groupByRole(r.cast)) {
         const role = show.roles.find((x) => normKey(x.name) === normKey(c.role));
         if (!role) { adds.push(c.role); continue; }
-        const cur = es.cast[role.id] ? role.actors.find((a) => a.id === es.cast[role.id])?.n : undefined;
-        if (cur === undefined) adds.push(c.role); else if (normKey(cur) !== normKey(c.actor)) diffs.push(`${c.role}: 기존 ${cur} / 엑셀 ${c.actor}`);
+        const cur = castIds(es, role.id).map((id) => role.actors.find((a) => a.id === id)?.n).filter((n): n is string => !!n);
+        if (!cur.length) adds.push(c.role); else if (cur.map(normKey).join("|") !== c.actors.map(normKey).join("|")) diffs.push(`${c.role}: 기존 ${cur.join("·")} / 엑셀 ${c.actors.join("·")}`);
       }
       if (diffs.length) r.notes.push(opt.updateCast ? `캐스팅을 엑셀대로 바꿔요 (${diffs.join(", ")})` : `이미 등록된 회차예요. 기존 캐스팅을 유지해요 (${diffs.join(", ")})`);
       else if (adds.length) r.notes.push(opt.updateCast ? `비어 있던 배역을 채워요 (${adds.join(", ")})` : "이미 등록된 회차예요. 기존 캐스팅을 유지해요");
@@ -530,15 +545,15 @@ export function buildPayload(a: Analysis | null, ea: EventAnalysis | null = null
     const rows = a.rows.filter((r) => g.rowIds.includes(r.id) && (r.status === "new" || r.status === "existing"));
     if (!rows.length) continue;
     registrable += rows.length;
-    const sess = new Map<string, { date: string; time: string; cast: Map<string, { role: string; actor: string }> }>();
+    const sess = new Map<string, { date: string; time: string; cast: Map<string, { role: string; actor: string }[]> }>();
     for (const r of rows) {
       const s = sess.get(`${r.date} ${r.time}`) ?? { date: r.date, time: r.time, cast: new Map() }; sess.set(`${r.date} ${r.time}`, s);
-      for (const c of r.cast) s.cast.set(normKey(c.role), c);
+      for (const c of groupByRole(r.cast)) s.cast.set(normKey(c.role), c.actors.map((actor) => ({ role: c.role, actor }))); // 같은 배역이 여러 번이면 함께 출연
     }
     shows.push({
       key: g.key, title: g.title, mode: g.mode, show_id: g.mode === "existing" ? g.existingId : null, force_new: g.mode === "new" && !!g.existingId,
       venue: g.venue, start: g.start, end: g.end, genre: g.genre, link: g.link, age: g.age, run: g.run,
-      sessions: [...sess.values()].sort((x, y) => `${x.date} ${x.time}`.localeCompare(`${y.date} ${y.time}`)).map((s) => ({ date: s.date, time: s.time, cast: [...s.cast.values()] })),
+      sessions: [...sess.values()].sort((x, y) => `${x.date} ${x.time}`.localeCompare(`${y.date} ${y.time}`)).map((s) => ({ date: s.date, time: s.time, cast: [...s.cast.values()].flat() })),
     });
   }
   const events: ImportPayload["events"] = [];
